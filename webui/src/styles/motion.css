@@ -1,0 +1,176 @@
+/*
+ * 动效底座。
+ *
+ * 这里只定义「有哪些动作」——入场、悬停、按下、骨架屏、换页；
+ * 曲线、时长、位移全部走变量，由各预设的 preset.css 改写。
+ * 所以九款界面共用同一批类名，动起来却是九种手感：
+ * 二次元弹、玻璃飘、Material 走 emphasized 曲线、GitHub 几乎不动、文档站只淡入。
+ *
+ * 底座里的默认值刻意保守（M3 standard 曲线），预设不覆盖也不难看。
+ */
+
+:root {
+    --m-dur: 200ms;
+    --m-dur-slow: 340ms;
+    --m-ease: cubic-bezier(.2, 0, 0, 1);          /* M3 standard */
+    --m-ease-out: cubic-bezier(.05, .7, .1, 1);   /* M3 emphasized decelerate */
+    --m-rise: 8px;
+    --m-scale: .985;
+    --m-stagger: 22ms;
+    --m-lift: -4px;
+    --m-lift-shadow: 0 10px 26px rgba(0, 0, 0, .18);
+    --m-press: .985;
+}
+
+/* ── 入场：列表项逐个浮上来 ──
+   延迟用内联 --i 传序号。上限 8 是量出来的：22 张卡 × 46ms 的时候，
+   最后一张要等一秒半才现身，观感是「页面卡住了」而不是「依次出现」。
+   封在 8 之后整批最多晚 8 个身位，交错还看得出来，总时长压在半秒以内。 */
+@keyframes ani-in {
+    from {
+        opacity: 0;
+        transform: translateY(var(--m-rise)) scale(var(--m-scale));
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/*
+ * 填充只要 backwards，不能要 both。
+ *
+ * both 里的 forwards 会让动画**结束之后**继续把最后一帧钉在元素上，而最后一帧写着
+ * `transform: none`；CSS 动画在层叠里压过普通声明 —— 于是同一个元素上的
+ * `.ani-lift:hover { transform: translateY(...) }` 永远打不过它，
+ * 凡是带 .ani-in 的卡片，悬停抬起从来就没生效过（订阅墙、总览的海报轨道全在内）。
+ * backwards 只填「延迟还没走完」那一段（也就是 opacity:0 的起手），
+ * 动画一结束就撒手，落点本来就是元素的常态值，不会闪。
+ */
+.ani-in {
+    animation: ani-in var(--m-dur-slow) var(--m-ease-out) backwards;
+    animation-delay: calc(min(var(--i, 0), 8) * var(--m-stagger));
+}
+
+/* ── 悬停抬起 ──
+   触屏没有 hover，抬起会变成「点一下卡住不还原」，所以用 hover:hover 关掉。 */
+.ani-lift {
+    transition: transform var(--m-dur) var(--m-ease),
+    box-shadow var(--m-dur) var(--m-ease),
+    border-color var(--m-dur) var(--m-ease),
+    background-color var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover {
+        transform: translateY(var(--m-lift));
+        box-shadow: var(--m-lift-shadow);
+    }
+}
+
+.ani-lift:active {
+    transform: scale(var(--m-press));
+    transition-duration: 90ms;
+}
+
+/* ── 骨架屏 ──
+   底色用 on-surface 掺透明度，明暗两套主题下都自带对比度，不用各写一份。
+   高光走 transform 而不是 background-position：后者每帧都要重画整块背景，
+   一屏十几个占位符时主线程会被拖住；transform 交给合成器，滚动时不掉帧。 */
+@keyframes ani-shimmer {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(100%);
+    }
+}
+
+.sk {
+    position: relative;
+    overflow: hidden;
+    background: rgba(var(--v-theme-on-surface), .07);
+    border-radius: var(--ani-radius, 8px);
+}
+
+.sk::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg,
+    transparent,
+    rgba(var(--v-theme-on-surface), .09),
+    transparent);
+    animation: ani-shimmer 1.5s var(--m-ease) infinite;
+}
+
+/*
+ * ── 状态层：把 Vuetify 那几处「按完还留着的圆角底色」收掉 ──
+ *
+ * Vuetify 每个可交互元素底下都垫着一层 __overlay：hover 叠一点当前前景色，
+ * focus 再叠一点。问题出在它用的是 `:focus` 而不是 `:focus-visible` ——
+ * 鼠标点一下按钮，焦点就留在上面，那块圆角底色跟着一直亮着，
+ * 直到你去点别的地方。看着就像按钮自己在发光，而且是「围着按钮亮一圈」的那种。
+ *
+ * 键盘走焦点时那圈必须留着（不然 Tab 到哪儿完全看不出来），所以只掐
+ * `:focus:not(:focus-visible)` 这一种情况 —— 鼠标点出来的焦点。
+ * --active 的那几条要单独写：它们本来就该留着「选中」那一层，只是不该再叠 focus。
+ */
+.v-btn:focus:not(:focus-visible) > .v-btn__overlay,
+.v-chip:focus:not(:focus-visible) > .v-chip__overlay,
+.v-list-item:focus:not(:focus-visible) > .v-list-item__overlay {
+    opacity: 0;
+}
+
+.v-btn--active:focus:not(:focus-visible) > .v-btn__overlay,
+.v-chip--active:focus:not(:focus-visible) > .v-chip__overlay,
+.v-list-item--active:focus:not(:focus-visible) > .v-list-item__overlay {
+    opacity: calc(var(--v-activated-opacity) * var(--v-theme-overlay-multiplier));
+}
+
+/*
+ * 「匹配」「排除」那几栏悬停时整块变色，不是这里治的 —— 那是它们用了 Vuetify 出厂的
+ * filled 变体（带一层 hover 底色），而同一个表单里别的输入框用的是各款自己定的变体。
+ * 治法是把 VCombobox / VFileInput 补进各款的 defaults.ts，让它们跟 VTextField 一致。
+ * 顺带记一笔：combobox 里那些 chip 根本不渲染 .v-chip__overlay，
+ * 冲着它们写 hover 规则是白写 —— 实测过。
+ */
+
+/*
+ * ── Vuetify 自带的过渡也归这套变量管 ──
+ *
+ * v-window（设置页的八个标签、添加/编辑订阅的分页）自己带一条横向推拉，
+ * 时长写死在库里。九款各自的动效预算管不到它，于是 Win98 和经典 Macintosh
+ * 那两款 —— 变量全是 0ms、明确「这个年代没有过场动画」—— 切标签时照样
+ * 有一段平滑的推拉，风格当场破功。1998 年的标签页是一帧切过去的。
+ *
+ * 0ms 时 Vue 的 Transition 检测不到过渡，直接走完成回调，不会卡在中间态。
+ */
+.v-window__container,
+[class*='v-window-'][class*='-transition-enter-active'],
+[class*='v-window-'][class*='-transition-leave-active'] {
+    transition-duration: var(--m-dur-slow) !important;
+    transition-timing-function: var(--m-ease) !important;
+}
+
+/*
+ * 系统开了「减弱动态效果」就全部停掉。
+ * 入场动画必须留 opacity:1 的落点 —— 直接 animation:none 会让 both 填充失效，
+ * 元素停在 opacity:0，整页变空白。
+ */
+@media (prefers-reduced-motion: reduce) {
+    .ani-in {
+        animation: none;
+        opacity: 1;
+        transform: none;
+    }
+
+    .ani-lift, .ani-lift:hover, .ani-lift:active {
+        transition: none;
+        transform: none;
+    }
+
+    .sk::after {
+        animation: none;
+    }
+}

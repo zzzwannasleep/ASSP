@@ -1,0 +1,72 @@
+/*
+ * M3 的动作语言：emphasized 曲线 + state layer。
+ *
+ * 曲线数值取自 M3 的 motion token（standard 与 emphasized-decelerate），
+ * 时长落在官方给的 300–500ms 区间。反馈是「表面叠一层主色」而不是位移 ——
+ * M3 里容器不该乱飘，它变的是颜色和圆角。
+ */
+:root {
+    --m-dur: 250ms;
+    --m-dur-slow: 400ms;
+    --m-ease: cubic-bezier(.2, 0, 0, 1);
+    --m-ease-out: cubic-bezier(.05, .7, .1, 1);
+    --m-rise: 10px;
+    --m-scale: 1;
+    --m-stagger: 22ms;
+    --m-lift: 0px;
+    --m-lift-shadow: none;
+    --m-press: 1;
+}
+
+/*
+ * State layer：悬停时在容器上叠 8% 的当前前景色，按下叠 12%。
+ * 这是 M3 交互反馈的全部 —— 不需要阴影也不需要位移。
+ */
+.ani-lift {
+    position: relative;
+}
+
+.ani-lift::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: currentColor;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover::after {
+        opacity: .08;
+    }
+}
+
+.ani-lift:active::after {
+    opacity: .12;
+}
+
+/*
+ * ── Roboto：这一款的字，真的带上 ──
+ *
+ * 和 vue 那款一样的毛病：皮肤的字体栈第一位写着 Roboto，却没有任何地方加载它。
+ * Roboto 只有安卓自带 —— Windows、macOS、iOS 上一个都没有，于是「Material Design 3」
+ * 在这些机器上是用 Segoe UI / PingFang 画出来的。M3 的字体规格（字重、字距、
+ * 那套 display/headline/body 的比例）全是照 Roboto 定的，换一款字就全走样了。
+ *
+ * 只带拉丁那一份（43KB，可变字重，一个文件覆盖 100~900）。中文不带 ——
+ * 中文那份要 5MB 以上，而 M3 的中文规范本来就是交给思源黑体 / PingFang 的，
+ * 字体栈里 Roboto 后面那几个就是干这个的。
+ * 字体文件里没有汉字，浏览器会自动往后找，不需要写 unicode-range。
+ *
+ * font-display: swap 而不是 block：这一款的字号是 rem，先用系统字体顶上不会错位，
+ * 顶多字宽跳一下 —— 比白屏 3 秒强。
+ */
+@font-face {
+    font-family: 'Roboto';
+    src: url('../../fonts/roboto-latin-wght.woff2') format('woff2-variations');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}

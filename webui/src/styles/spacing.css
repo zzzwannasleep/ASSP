@@ -1,0 +1,142 @@
+/*
+ * 留白基线。
+ *
+ * 为什么要有这么一层：Vuetify 的默认间距是按「信息密度优先」调的 —— 对话框标题
+ * 上下各 16px、正文 16px、按钮条 8px，几个控件并排时相邻边距会互相塌陷。
+ * 单看一个组件不难看，一旦一屏里摞上四五个（标题 + 标签栏 + 表单 + 按钮条），
+ * 就成了一坨；而且没有空隙的地方，hover 抬起、展开下拉这些动效根本没地方发生 ——
+ * 元素一动就会碰到邻居。
+ *
+ * 档位取 M3 那一套 4dp 网格：紧邻 8 / 同组 12 / 跨组 20 / 跨区 28。
+ * 下面每条规则只落在我们自己的对话框和表单上，不动 Vuetify 的全局 token
+ * （改 token 会连带影响导航栏、卡片、列表，九款界面的排版全要重调）。
+ */
+
+/* ── 对话框：标题 / 正文 / 按钮条 ── */
+
+/* 选择器写到 .v-dialog 这一层，不要写成 .v-overlay —— 那会把 v-menu、
+   v-tooltip 的浮层一起套进来，播放器那几个下拉菜单会被撑开 */
+.v-dialog > .v-overlay__content > .v-card > .v-card-title {
+    padding: 20px 24px 14px;
+}
+
+.v-dialog > .v-overlay__content > .v-card > .v-card-subtitle {
+    padding-inline: 24px;
+}
+
+.v-dialog > .v-overlay__content > .v-card > .v-card-text {
+    padding: 22px 24px 26px;
+}
+
+.v-dialog > .v-overlay__content > .v-card > .v-card-actions {
+    gap: 8px;
+    padding: 14px 20px 18px;
+}
+
+/* 按钮条里 Vuetify 自带 4px 的 margin-inline，叠上 gap 会变成 12px，
+   看着像少了一个按钮。统一交给 gap 管 */
+.v-dialog > .v-overlay__content > .v-card > .v-card-actions > .v-btn {
+    margin-inline: 0;
+}
+
+/* 标签栏和正文之间：紧贴着切页时内容像是从分割线里长出来的 */
+.v-dialog > .v-overlay__content > .v-card > .v-tabs {
+    padding-inline: 12px;
+}
+
+/* ── 按钮与按钮之间 ── */
+
+/*
+ * 应用栏右上角那两颗（主题、退出登录）是**边贴边**的。
+ *
+ * Vuetify 的 v-toolbar__content 是一个没有 gap 的 flex，图标按钮自己也不带外边距，
+ * 于是两个 40px 的圆形热区严丝合缝地并排 —— 鼠标从一颗滑到另一颗中间没有任何间隙，
+ * 视觉上也分不出是两颗还是一颗长条。九款外壳全中，因为九款用的是同一个 v-app-bar。
+ *
+ * 只补相邻按钮之间那一处，不给整条工具条加 gap：那会连带把标题、搜索框
+ * 一起推开，九款的顶栏排布都要重调。
+ */
+.v-toolbar__content > .v-btn + .v-btn {
+    margin-inline-start: 4px;
+}
+
+/*
+ * 一条订阅右边那排动作图标（视频列表 / 编辑 / 预览 / 更多）在各款外壳里
+ * 是各自的类名（.acts / .ic-acts / .pkg-acts），间距写在各自的 SubsView 里，
+ * 统一 4px 起。这类「几款各写一份」的量，靠 npm run test:mobile 里那条
+ * 「按钮贴在一起」把关 —— 只在这儿写一条注释是拦不住下一次的。
+ */
+
+/* ── 表单：相邻控件之间 ── */
+
+/*
+ * hide-details 的输入框没有 details 那 22px，上下就真的贴在一起了。
+ * 只补相邻的那一侧（+ 选择器），第一个控件不会多出一截空白。
+ */
+.v-card-text .v-input--hide-details + .v-input--hide-details,
+.v-card-text .v-input--hide-details + .v-btn,
+.v-card-text .v-input + .v-expansion-panels,
+.v-card-text .v-list + .v-input {
+    margin-top: 14px;
+}
+
+/* 手风琴一节一节之间给条缝：贴着摞会分不清点开的是哪一节 */
+.v-card-text .v-expansion-panels .v-expansion-panel + .v-expansion-panel {
+    margin-top: 8px;
+}
+
+/* 展开后的内容离标题远一点，别贴着标题行 */
+.v-card-text .v-expansion-panel-text__wrapper {
+    padding-top: 6px;
+    padding-bottom: 18px;
+}
+
+/* 一排开关（全局排除 / 剧场版 / 启用……）之间至少留 20px，
+   开关本身的点击热区就有 40px 宽，挨太近很容易点错一个 */
+.v-card-text .v-switch + .v-switch {
+    margin-left: 8px;
+}
+
+/* ── 列表：行与行 ── */
+
+/*
+ * v-list-item 默认是零间距的连续行，右侧带开关时两行的开关几乎连成一条竖线。
+ * 给 6px 并把圆角补上，hover 的底色才有形状。
+ */
+.v-card-text > .v-list > .v-list-item + .v-list-item {
+    margin-top: 6px;
+}
+
+.v-card-text > .v-list > .v-list-item {
+    border-radius: 10px;
+}
+
+/* ── 标签页容器：给里面的东西留出活动余量 ── */
+
+/*
+ * `.v-window { overflow: hidden }` 是 Vuetify 写死的，而它自己一点 padding 都没有。
+ * 于是「标签页里的内容」和「会裁剪的边」严丝合缝地贴在一起 —— 凡是要越出自己
+ * 内容盒的东西，全部在这一刀上被切掉：
+ *
+ *   · 添加订阅那颗「浏览 XX 番剧列表」，hover 抬 1px —— 上方余量量出来是 0px，
+ *     抬起来的那一下直接被削掉，看着像动效坏了。
+ *   · 登录设置里靠右的开关，v-switch__track 右边探出 4px —— 被切掉半截，
+ *     人眼看到的就是「右边的按钮被页面挡住」。
+ *   · <v-row> 自带的 -12px 负外边距（本来该由父级 padding 抵消）。
+ *
+ * 所以这不是某一颗按钮的毛病，是**所有摆进标签页的控件**共用的一条边。
+ * 之前只在编辑订阅里单独补过一次（而且只补了左右），别处照样中招 ——
+ * 提到这一层来补一次，添加订阅、编辑订阅、设置页（含登录设置）一起管。
+ *
+ * 补法：往四周各撑 12px，再自己留 12px 的 padding。裁剪发生在 padding 盒上，
+ * padding 区里的东西不参与裁剪，于是这 12px 就成了动效和溢出的活动余量；
+ * 撑出去的部分落在外层自己的留白里（弹窗 22~26px、设置页 pa-4 的 16px），
+ * 内容的位置一个像素都没动。
+ *
+ * 只挑 .v-tabs-window，不写 .v-window：轮播（v-carousel）也用同一个类，
+ * 那种是真的要靠裁剪来遮住相邻的一张。
+ */
+.v-tabs-window {
+    margin: -12px;
+    padding: 12px;
+}

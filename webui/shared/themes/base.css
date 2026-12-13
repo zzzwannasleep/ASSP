@@ -1,0 +1,187 @@
+/*
+ * 主题变量 → Vuetify 组件的接线层。
+ *
+ * 每款主题只需要给出 --ani-* 变量，具体接到哪些组件上由这份文件统一决定；
+ * 这样加一款新主题不必再写一遍选择器，改接线也只改这一处。
+ *
+ * 变量没定义时全部回退到 Vuetify 默认值，所以「不选主题」是完全正常的形态。
+ */
+
+:root {
+    /* 默认值：不启用任何主题时就是这套，等同于 Vuetify 原生观感 */
+    --ani-font: inherit;
+    --ani-font-title: var(--ani-font);
+    --ani-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --ani-radius: 8px;
+    --ani-radius-pill: 4px;
+    --ani-radius-input: 4px;
+    --ani-letter-spacing: normal;
+    --ani-panel-blur: 0px;
+    --ani-surface-alpha: 1;
+}
+
+/* ── 字体 ── */
+html[data-ani-theme] .v-application {
+    font-family: var(--ani-font);
+    letter-spacing: var(--ani-letter-spacing);
+}
+
+html[data-ani-theme] .v-app-bar-title,
+html[data-ani-theme] .v-card-title,
+html[data-ani-theme] .text-h4,
+html[data-ani-theme] .text-h5,
+html[data-ani-theme] .text-h6 {
+    font-family: var(--ani-font-title);
+}
+
+html[data-ani-theme] .log-box,
+html[data-ani-theme] .changelog {
+    font-family: var(--ani-font-mono);
+}
+
+/* ── 圆角 ── */
+html[data-ani-theme] .v-card,
+html[data-ani-theme] .v-sheet.v-sheet--rounded,
+html[data-ani-theme] .v-navigation-drawer,
+html[data-ani-theme] .v-overlay__content > .v-card {
+    border-radius: var(--ani-radius);
+}
+
+html[data-ani-theme] .v-btn {
+    border-radius: var(--ani-radius-pill);
+}
+
+/* 纯图标按钮是圆的，别被药丸圆角改成方的 */
+html[data-ani-theme] .v-btn--icon {
+    border-radius: 50%;
+}
+
+/*
+ * 标签栏是直角的，别跟着上面那条吃药丸圆角 —— .v-tab 底子上就是一颗 v-btn。
+ * 真正压得住的那一手在 plugins/vuetify.ts 的 defaults 里（`VTab: {rounded: 0}`）：
+ * 各款给 VBtn 的 rounded 生成的是 `.rounded-pill` 工具类，带 !important，
+ * CSS 这一层写多少都盖不过。这条留着是给「没选皮肤、也没走 defaults」那条路兜底。
+ */
+html[data-ani-theme] .v-tab {
+    border-radius: 0;
+}
+
+html[data-ani-theme] .v-field {
+    border-radius: var(--ani-radius-input);
+}
+
+html[data-ani-theme] .v-chip {
+    border-radius: var(--ani-radius-pill);
+}
+
+/* ── 面板：带壁纸的主题靠这两个变量透出背景 ── */
+html[data-ani-theme] .v-card,
+html[data-ani-theme] .v-navigation-drawer,
+html[data-ani-theme] .v-toolbar,
+html[data-ani-theme] .v-overlay__content > .v-card {
+    backdrop-filter: blur(var(--ani-panel-blur));
+    -webkit-backdrop-filter: blur(var(--ani-panel-blur));
+}
+
+/*
+ * 面板底色透明度。
+ * Vuetify 的表面色是 rgb(var(--v-theme-surface))，这里改成 rgba 掺进 alpha，
+ * 不透明（alpha=1）时和原来完全一致，所以对不带壁纸的主题无副作用。
+ */
+html[data-ani-theme] .v-navigation-drawer,
+html[data-ani-theme] .v-toolbar {
+    background: rgba(var(--v-theme-surface), var(--ani-surface-alpha)) !important;
+}
+
+/*
+ * 卡片单独留一个口子：--ani-card-alpha，缺省跟随 --ani-surface-alpha。
+ *
+ * 带壁纸的主题里这两样该分开调 —— 外壳可以很透，它上面只有图标和一行标题；
+ * 卡片不行，正文压在上面，壁纸的颜色透上来就直接串到字上。
+ * 不分开调的主题一个字都不用写，回退链自己接上。
+ */
+html[data-ani-theme] .v-card:not(.v-card--variant-tonal):not(.v-card--variant-flat) {
+    background: rgba(var(--v-theme-surface), var(--ani-card-alpha, var(--ani-surface-alpha))) !important;
+}
+
+/*
+ * tonal 的卡片和提示条也要有实底。
+ *
+ * 这两样 Vuetify 都是把那层染色画在 __underlay 上、元素自己 background 是透明的 ——
+ * 上面那条规则又把 tonal 排掉了（怕盖掉染色），于是带壁纸的皮肤里，
+ * 通知页那两行渠道卡、捐赠页那几条状态提示，整块是透的：壁纸直接透过文字，一个字读不出来。
+ *
+ * 垫在元素自己的 background 上，__underlay 的染色仍然压在上面，颜色一点不变，
+ * 只是背后多了一块和卡片同色的实底。不带壁纸的皮肤 alpha 是 1，
+ * 垫上去等于原来的 surface，观感不动。
+ */
+html[data-ani-theme] .v-card--variant-tonal,
+html[data-ani-theme] .v-alert--variant-tonal,
+html[data-ani-theme] .v-alert--variant-outlined,
+html[data-ani-theme] .v-alert--variant-text {
+    background: rgba(var(--v-theme-surface), var(--ani-card-alpha, var(--ani-surface-alpha))) !important;
+}
+
+/* ── 阴影：主题给了就用主题的，没给就保持 Vuetify 的高度体系 ── */
+html[data-ani-theme] .v-card.v-card--variant-elevated,
+html[data-ani-theme] .v-sheet.elevation-4 {
+    box-shadow: var(--ani-shadow, inherit);
+}
+
+/*
+ * ── 壁纸底图：由各主题设置 --ani-bg-image，这里只负责铺开 ──
+ *
+ * filter / transform 默认必须是 none，不能写成 blur(0px) 和 scale(1)：
+ * 那两个「等于没效果」的值照样会让浏览器给这层建一个独立合成层，
+ * 而这一层是铺满视口的固定层，还压着一张整屏大图 —— 每次滚动、每次改窗口
+ * 都要整屏重新栅格化。要模糊的主题自己给 --ani-bg-filter，不要的不付这个代价。
+ */
+html[data-ani-theme] body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background-image: var(--ani-bg-image, none);
+    background-size: cover;
+    background-position: center;
+    filter: var(--ani-bg-filter, none);
+    transform: var(--ani-bg-transform, none);
+    pointer-events: none;
+}
+
+/* 压暗层：让正文在任意壁纸上都可读 */
+html[data-ani-theme] body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background: var(--ani-bg-scrim, none);
+    pointer-events: none;
+}
+
+/*
+ * 主题一生效就让 Vuetify 的应用底色让位，改由 body 上色。
+ *
+ * 装饰层（上面那两个伪元素）是负 z-index，压在应用底色下面 ——
+ * 不让位的话主题画的渐变、网格、壁纸一律看不见。这里特意不限定「带壁纸的主题」：
+ * 不带壁纸那几款画的是渐变和纹理，同样被盖住，之前是白画的。
+ * 底色挪到 body 上，画布仍然是不透明的，透出来的只有装饰层。
+ */
+html[data-ani-theme] body {
+    background: rgb(var(--v-theme-background));
+}
+
+html[data-ani-theme] .v-application,
+html[data-ani-theme] .v-main {
+    background: transparent !important;
+}
+
+/* 系统开了「减弱动态效果」就把主题里的装饰动画停掉 */
+@media (prefers-reduced-motion: reduce) {
+    html[data-ani-theme] *,
+    html[data-ani-theme] *::before,
+    html[data-ani-theme] *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

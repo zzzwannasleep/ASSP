@@ -1,0 +1,22 @@
+.DS_Store
+Thumbs.db
+desktop.ini
+*.local
+.idea/
+.vscode/
+
+# WebUI 工程与构建产物
+node_modules/
+webui/node_modules/
+webui/dist/
+webui/dist-plugins/
+webui/.env.local
+dist/
+out/
+
+# 生成器临时目录与体检日志
+webui/shared/tools/upstream/
+webui/.audit-*.log
+
+*.env
+!*.env.example

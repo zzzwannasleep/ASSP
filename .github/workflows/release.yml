@@ -1,0 +1,223 @@
+name: Release WebUI Plugins
+
+on:
+  push:
+    branches: [main]
+    paths: ['webui/**', '.github/workflows/release.yml']
+  pull_request:
+    paths: ['webui/**', '.github/workflows/release.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: 构建十一款 WebUI
+    runs-on: ubuntu-latest
+    outputs:
+      presets: ${{ steps.meta.outputs.presets }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: webui/pnpm-lock.yaml
+
+      - id: meta
+        run: |
+          set -e
+          ids=$(node --experimental-strip-types -e "import('./webui/src/presets/ids.ts').then(m => console.log(m.PRESET_IDS.join(' ')))")
+          test -n "$ids" || { echo "::error::无法从 ids.ts 读取预设列表"; exit 1; }
+          version=$(node -p "require('./webui/package.json').version")
+          echo "$version" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$' \
+            || { echo "::error::webui/package.json 的版本号 $version 不合法"; exit 1; }
+          echo "presets=$ids" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "款式：$ids"
+          echo "版本：$version"
+
+      - run: pnpm install --frozen-lockfile
+        working-directory: webui
+
+      - name: 运行单测
+        run: pnpm test
+        working-directory: webui
+
+      - name: 构建全部十一款
+        run: pnpm run build:all
+        working-directory: webui
+
+      - name: 校验前端构建产物
+        run: |
+          set -e
+          for id in ${{ steps.meta.outputs.presets }}; do
+            d="webui/dist/$id"
+            test -f "$d/index.html" || { echo "::error::$d 缺少 index.html"; exit 1; }
+            test -d "$d/assets"     || { echo "::error::$d 缺少 assets/"; exit 1; }
+            grep -q 'src="\./assets/' "$d/index.html" \
+              || { echo "::error::$d/index.html 资源路径不是相对路径"; exit 1; }
+            if grep -rq '喵萌奶茶屋' "$d/assets"; then
+              echo "::error::$d 混入了演示数据"; exit 1
+            fi
+            grep -rq "${{ steps.meta.outputs.version }}" "$d/assets" \
+              || { echo "::error::$d 缺少版本号 ${{ steps.meta.outputs.version }}"; exit 1; }
+            echo "$id: $(du -sh "$d" | cut -f1)"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webui
+          path: webui/dist
+          retention-days: 7
+
+  player:
+    name: 构建 webplayer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.rev.outputs.sha }}
+    steps:
+      - id: rev
+        run: |
+          set -e
+          sha=$(git ls-remote https://github.com/zzzwannasleep/webplayer HEAD | cut -c1-7)
+          test -n "$sha" || { echo "::error::无法读取 webplayer HEAD"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: staging
+          key: webplayer-${{ steps.rev.outputs.sha }}
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: zzzwannasleep/webplayer
+          path: webplayer
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: webplayer/package-lock.json
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci && npm run build
+        working-directory: webplayer
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: 整理 player 产物
+        run: |
+          set -e
+          test -f webplayer/dist/play.html || { echo "::error::webplayer 产物缺少 play.html"; exit 1; }
+          mkdir -p staging
+          cp -r webplayer/dist staging/player
+
+      - name: 校验 player 产物
+        run: |
+          test -f staging/player/play.html || { echo "::error::staging/player 缺少 play.html"; exit 1; }
+          du -sh staging/player
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webplayer
+          path: staging
+          retention-days: 7
+
+  release:
+    name: 打包 JAR 插件并发布 Release
+    if: github.ref == 'refs/heads/main'
+    needs: [build, player]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+
+      - name: 打包并校验 11 款插件 JAR
+        run: |
+          set -e
+          mkdir -p out
+          node --experimental-strip-types webui/tools/pack-plugins.mjs \
+            --dist art/webui \
+            --player art/webplayer/player \
+            --out out \
+            --version "$VERSION" \
+            --owner "${{ github.repository_owner }}" \
+            --author "${{ github.repository_owner }}" \
+            --repo "${GH_REPO#*/}" \
+            --min-version 4.0.0
+
+          for id in ${{ needs.build.outputs.presets }}; do
+            jar="out/ani-rss-plugin-webui-$id.jar"
+            test -f "$jar" || { echo "::error::缺少 $jar"; exit 1; }
+            unzip -l "$jar" | grep -q 'plugin.json' || { echo "::error::$jar 缺少 plugin.json"; exit 1; }
+            unzip -l "$jar" | grep -q 'META-INF/resources/index.html' || { echo "::error::$jar 缺少 META-INF/resources/index.html"; exit 1; }
+            unzip -l "$jar" | grep -q 'META-INF/resources/player/play.html' || { echo "::error::$jar 缺少 player/play.html"; exit 1; }
+          done
+          cd out && sha256sum *.jar > checksums.txt && ls -lh
+
+      - name: 生成发布说明
+        run: |
+          set -e
+          prev=$(git tag --sort=-v:refname | grep -E '^v?[0-9]+\.[0-9]+\.[0-9]+' | grep -vx "$TAG" | head -1)
+          if [ -n "$prev" ]; then
+            since="自 $prev 以来"
+            log=$(git log --no-merges --pretty=format:'- %s' "$prev..HEAD")
+          else
+            since="本次变更"
+            log=$(git log --no-merges --pretty=format:'- %s' -20)
+          fi
+          if [ -n "$log" ]; then
+            log=$(printf '## 更新内容（%s）\n\n%s\n' "$since" "$log")
+          fi
+
+          cat > notes.md <<EOF
+          $log
+
+          ## 安装方式（ani-rss 4.0+）
+
+          1. **插件市场安装**：在 \`ani-rss\` 中打开「设置 → 插件」，筛选 \`WEBUI\` 分类，选一款安装并重启即可。
+          2. **手动上传安装**：下载下方任意一款 \`ani-rss-plugin-webui-<id>.jar\`（均已内置 \`webplayer\`），在「设置 → 插件 → 上传插件」中上传，或放入 \`config/plugins/\` 后重启。
+          3. **恢复自带界面**：在「设置 → 插件」或「设置 → 关于」中卸载当前 WebUI 插件并重启。
+
+          > 十一款共用同一套功能，**同时只需安装一款 WebUI 插件**。
+
+          ---
+          构建自 \`${GITHUB_SHA:0:7}\`，webplayer 构建自 \`zzzwannasleep/webplayer@${{ needs.player.outputs.sha }}\`
+          EOF
+
+      - name: 发布 Release
+        run: |
+          set -e
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          gh api -X DELETE "repos/$GH_REPO/git/refs/tags/$TAG" --silent 2>/dev/null || true
+          gh release create "$TAG" out/*.jar out/checksums.txt \
+            --title "ASSP $TAG" --notes-file notes.md --latest --target "$GITHUB_SHA"
+          echo "已发布 $TAG："
+          gh release view "$TAG" --json assets --jq '.assets[].name'

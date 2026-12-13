@@ -1,0 +1,117 @@
+/*
+ * 二次元这款的动作语言：弹。
+ *
+ * 曲线末端过冲（1.56）——卡片抬到位会往回弹一点点，像有重量。
+ * 这在文档站或 GitHub 那种界面里是廉价感，但海报墙本来就是「玩」的界面，
+ * 手感轻快比克制重要。悬停的光晕用主色，跟壁纸上的高光是一套。
+ */
+:root {
+    --m-dur: 220ms;
+    --m-dur-slow: 420ms;
+    --m-ease: cubic-bezier(.34, 1.56, .64, 1);
+    --m-ease-out: cubic-bezier(.34, 1.56, .64, 1);
+    --m-rise: 14px;
+    --m-scale: .94;
+    --m-stagger: 26ms;
+    --m-lift: -7px;
+    /* 阴影不掺主色：染了色的阴影不是「浮起来」，是「底下有个灯」——
+       和按钮外发光同一个毛病，只是换了个地方。留纯黑，浮起靠位移和虚化表达 */
+    --m-lift-shadow: 0 14px 34px rgba(0, 0, 0, .34), 0 4px 12px rgba(0, 0, 0, .28);
+    --m-press: .96;
+}
+
+/*
+ * 玻璃面板上的分隔线要比默认重，否则壁纸一亮（浅色下一暗）整条就消失。
+ * 两个方向要翻过来：深色下是白线，浅色下白线等于没画。
+ * 明暗跟着 <html data-ani-mode> 走（useThemeManager 写的），
+ * 不用 prefers-color-scheme —— 用户可以手动锁定明暗，系统偏好未必是当前这一档。
+ */
+.v-divider {
+    border-color: rgba(255, 255, 255, .28) !important;
+}
+
+html[data-ani-mode="light"] .v-divider {
+    border-color: rgba(16, 24, 48, .16) !important;
+}
+
+/*
+ * 直接落在壁纸上的那几处文字，浅色下要自带一圈白光晕。
+ *
+ * 浅色这一半背景是**不铺遮罩**的（见主题里那一段）—— 壁纸原样露出来，
+ * 好处是图看得清，代价是没有卡片托着的字失去了保底对比度：
+ * 遇上一张夜景图，深色的「周一（今天）」就直接沉进去了。
+ * 光晕是最省事的兜底，桌面图标的名字用了三十年也是这一招。
+ *
+ * 名单只有四处 —— 其余的字都在卡片里，卡片是 .96 的实底，不需要：
+ *   .hero-title  总览页的「今天」
+ *   .sec-title   总览页的「下载中」「疑似停更」
+ *   .week-title  订阅页的星期分组
+ *   v-empty-state  没有订阅 / 没搜到时那一屏
+ * 光晕是白的，压在白卡片上等于没有 —— 将来哪个标题挪进卡片里也不用回来改。
+ * 深色那一半有压暗层兜着，不加这条。
+ */
+html[data-ani-mode="light"] :is(.hero-title, .sec-title, .week-title,
+                                .v-empty-state__headline,
+                                .v-empty-state__title,
+                                .v-empty-state__text),
+/*
+ * 还有一批是「落单的说明文字」：设置页里那些不在任何卡片、提示条、输入框里的
+ * 小标题、说明句和外链 —— 捐赠页的「已经捐赠？在这里填入订单号来激活。」
+ * 和「作者想说的话」，通知页的「所有通知共用的默认模版」「通知渠道」。
+ * 它们背后直接就是壁纸，遇到深色的图整句读不出来。
+ *
+ * 这类不给它们垫底板：垫了就是一条条白带子横在图上，背景就看不见了 ——
+ * 底板是给「组件」的，落单的字用描边，既读得出来又不挡图。
+ * 一圈 :not() 把已经有实底的地方排掉，那儿描边是白描白，等于没写。
+ */
+/* 一串 :not() 必须紧贴着 :is( ) 写，中间连换行都不能有 ——
+   CSS 里那个换行就是后代组合符，一断开整条就变成「.text-body-2 里面的某个元素」了 */
+html[data-ani-mode="light"] .v-main :is(.text-caption, .text-body-2, .text-subtitle-1, .text-subtitle-2, a, .v-messages__message):not(.v-card *):not(.v-alert *):not(.v-overlay *):not(.v-field *):not(.v-chip *):not(.v-btn *):not(.v-tabs *) {
+    /* 三层叠出来的是一圈**实的**白边，不是一团雾：同一个小半径重复画，
+       透明度叠上去才压得住底下的花纹；只写一层大半径的话字一小就糊回去了。
+       最后一层放大到 12px，用来把周围一小片底色也提亮，边缘不至于生切 */
+    text-shadow:
+        0 0 2px rgba(255, 255, 255, .95),
+        0 0 4px rgba(255, 255, 255, .9),
+        0 0 12px rgba(255, 255, 255, .75);
+}
+
+/*
+ * 浅色下，没有卡片托着的控件自己垫一层底。
+ *
+ * 背景不铺遮罩之后，页面上「浮着的」那部分控件就是裸奔的：tonal 和 text 这两种变体
+ * 本来就几乎没有底色（Vuetify 把 tonal 的底画在 __underlay 上，元素自己是透明的），
+ * 遇到暗色壁纸整条工具条会直接消失 —— 下载页的「共 5 个任务」「8.38 GiB」「刷新」、
+ * 设置页那排标签，实测都看不见。
+ *
+ * 垫的是 surface，和卡片同一个颜色：看上去就是一颗颗玻璃药丸浮在图上，正是这一款的语言。
+ * 垫在元素自己的 background 上，tonal 的那层 __underlay 仍然压在上面，
+ * 颜色一点不变 —— 只是背后多了一块不透明的底。
+ *
+ * 三处例外：
+ *   卡片和弹窗里的不垫（`:not(.v-card *)` / `:not(.v-overlay *)`）—— 那儿已经有实底，
+ *   垫了也是白垫，而且会让卡片里的状态标签平白多一圈边
+ *   .v-tab 不单垫 —— 整条标签栏在下面一起垫，一颗颗垫会把一条标签栏拆成八块
+ *   深色不垫 —— 那边有压暗层兜着
+ */
+html[data-ani-mode="light"] .v-main :is(
+    .v-chip--variant-tonal, .v-chip--variant-text, .v-chip--variant-plain, .v-chip--variant-outlined,
+    .v-btn--variant-tonal, .v-btn--variant-text, .v-btn--variant-plain, .v-btn--variant-outlined
+):not(.v-tab):not(.v-card *):not(.v-overlay *) {
+    /*
+     * 不透明，不是 .86。
+     *
+     * 壁纸是随机图，底下是什么完全不可控 —— .86 时最亮的那批图仍然透上来，
+     * 药丸和它上面的字一起被图的花纹搅浑。垫成实底之后，压在上面的
+     * tonal __underlay 和文字颜色一点没变，只是背后那块底不再随图变化。
+     * 白图上药丸本身看不出边界，但它上面的深色字照样读得出来 —— 这一档要保的是字。
+     */
+    background-color: rgb(var(--v-theme-surface));
+}
+
+/* 标签栏整条当一块板，不是八颗药丸。
+   不给圆角：设置页那条标签栏本来就是通栏的（下面还压着一条 v-divider），
+   给了圆角只有左边看得见、右边被屏幕边切掉，看着像没对齐 */
+html[data-ani-mode="light"] .v-main .v-tabs:not(.v-card *) {
+    background-color: rgb(var(--v-theme-surface));
+}
