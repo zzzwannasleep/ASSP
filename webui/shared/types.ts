@@ -1431,6 +1431,8 @@ export interface PluginInfo {
     filename?: string
     minVersion?: string
     homepage?: string
+    /** 插件类型（如 download / webui / notification） */
+    type?: 'download' | 'webui' | 'notification' | (string & {})
     tags?: string[]
     installed?: boolean
     installedVersion?: string

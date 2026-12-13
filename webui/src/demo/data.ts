@@ -423,6 +423,8 @@ export const EMBY_VIEWS = [
 /** 演示模式下的插件市场数据（与 ani-rss 4.0 插件源结构一致） */
 export function demoPluginSource(presetId: string, version: string) {
     const currentId = `ani-rss-plugin-webui-${presetId}`
+    const altPreset = presetId === 'vue' ? 'acg' : 'vue'
+    const altId = `ani-rss-plugin-webui-${altPreset}`
     return {
         tags: ['下载器', '官方', 'WEBUI', 'CSS', 'JAR'],
         currentAniVersion: '4.0.0',
@@ -437,6 +439,7 @@ export function demoPluginSource(presetId: string, version: string) {
                 version: '1.0.0',
                 filename: 'ani-rss-plugin-gopeed.jar',
                 minVersion: '4.0.0',
+                type: 'download',
                 homepage: 'https://github.com/wushuo894/ani-rss-plugin',
                 tags: ['下载器', '官方'],
                 installed: true,
@@ -454,10 +457,28 @@ export function demoPluginSource(presetId: string, version: string) {
                 version,
                 filename: `${currentId}.jar`,
                 minVersion: '4.0.0',
+                type: 'webui',
                 homepage: 'https://github.com/zzzwannasleep/ASSP',
                 tags: ['WEBUI', 'CSS', 'JAR'],
                 installed: true,
                 installedVersion: version,
+                hasUpdate: false,
+                compatible: true,
+            },
+            {
+                id: altId,
+                name: `WebUI · ${altPreset}`,
+                author: 'zzzwannasleep',
+                description: '另一款替代 WebUI 插件（演示 WebUI 互斥替换提示）。',
+                owner: 'zzzwannasleep',
+                repo: 'ASSP',
+                version,
+                filename: `${altId}.jar`,
+                minVersion: '4.0.0',
+                type: 'webui',
+                homepage: 'https://github.com/zzzwannasleep/ASSP',
+                tags: ['WEBUI', 'CSS', 'JAR'],
+                installed: false,
                 hasUpdate: false,
                 compatible: true,
             },

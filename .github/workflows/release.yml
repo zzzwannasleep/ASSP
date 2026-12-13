@@ -179,6 +179,7 @@ jobs:
             jar="out/ani-rss-plugin-webui-$id.jar"
             test -f "$jar" || { echo "::error::缺少 $jar"; exit 1; }
             unzip -l "$jar" | grep -q 'plugin.json' || { echo "::error::$jar 缺少 plugin.json"; exit 1; }
+            unzip -p "$jar" plugin.json | grep -q '"type": "webui"' || { echo "::error::$jar 的 plugin.json 缺少 type: webui"; exit 1; }
             unzip -l "$jar" | grep -q 'META-INF/resources/index.html' || { echo "::error::$jar 缺少 META-INF/resources/index.html"; exit 1; }
             unzip -l "$jar" | grep -q 'META-INF/resources/player/play.html' || { echo "::error::$jar 缺少 player/play.html"; exit 1; }
           done

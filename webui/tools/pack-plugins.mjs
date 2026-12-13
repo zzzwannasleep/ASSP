@@ -7,7 +7,7 @@
  *
  * ani-rss 4.0（PluginService.java / WebMvcConfig.java）对 WebUI 插件的约定：
  *   1. 文件名以 .jar 结尾，置于 {configDir}/plugins/ 目录
- *   2. 根目录包含 plugin.json（含 id / name / author / description / owner / repo / version / filename / minVersion / homepage / tags）
+ *   2. 根目录包含 plugin.json（含 id / name / author / description / owner / repo / version / filename / minVersion / type / homepage / tags）
  *   3. 前端静态资源放在 META-INF/resources/ 下（启动时优先于内置 classpath:/META-INF/resources/ 挂载）
  *
  * 本脚本使用 Node 内置 node:zlib 直接写出标准 ZIP/JAR，不依赖外部 zip/jar/mvn 工具，
@@ -198,6 +198,7 @@ for (const id of targets) {
         version,
         filename,
         minVersion,
+        type: 'webui',
         homepage,
         tags,
     }

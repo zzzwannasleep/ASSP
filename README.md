@@ -22,7 +22,7 @@
 
 ## 4.0 适配亮点
 
-- **内置「设置 → 插件」页面**：支持浏览插件市场、搜索与分类筛选、一键安装/更新/一键更新全部、本地上传 `.jar`、卸载插件与重启服务提醒（重启前自动清理 Service Worker 缓存）。
+- **内置「设置 → 插件」页面**：支持浏览插件市场、搜索与分类筛选、`下载器` / `WebUI` 类型徽标、WebUI 互斥替换确认弹窗、一键安装/更新/一键更新全部、本地上传 `.jar`、卸载插件与重启服务提醒（重启前自动清理 Service Worker 缓存）。
 - **动态下载器插件支持**：对接 `POST /api/downloadTools`，自动识别已安装的外部下载器插件（如 Gopeed）。
 - **代理协议类型**：支持 `HTTP` / `SOCKS` 代理协议选择。
 - **关于页插件模式**：自动检测 4.0 插件模式，支持一键更新或卸载当前 WebUI 插件并重启恢复默认界面。
@@ -45,7 +45,7 @@ ani-rss-plugin-webui-<id>.jar
 │       ├── index.html
 │       ├── assets/
 │       └── player/          # 内置 webplayer (play.html / src / vendor)
-└── plugin.json              # ani-rss 4.0 插件元信息（minVersion: 4.0.0）
+└── plugin.json              # ani-rss 4.0 插件元信息（type: webui, minVersion: 4.0.0）
 ```
 
 ## 本地构建与打包

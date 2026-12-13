@@ -27,6 +27,7 @@ const uploadFile = ref<File | File[] | null>(null)
 const uploading = ref(false)
 
 const deleteTarget = ref<PluginInfo | null>(null)
+const replaceTarget = ref<{next: PluginInfo; existing: PluginInfo} | null>(null)
 const confirmRestart = ref(false)
 
 /** 后端 application.yaml 默认 max-file-size = 200MB */
@@ -63,11 +64,34 @@ const filteredPlugins = computed(() => {
       if (!(item.tags ?? []).includes(tag)) return false
     }
     if (!q) return true
-    return [item.name, item.description, item.author, item.id, item.filename]
+    return [item.name, item.description, item.author, item.id, item.filename, typeLabel(item.type)]
         .filter(Boolean)
         .some(text => String(text).toLowerCase().includes(q))
   })
 })
+
+const TYPE_LABELS: Record<string, string> = {
+  download: '下载器',
+  webui: 'WebUI',
+  notification: '通知',
+}
+
+function isWebUIPlugin(item?: PluginInfo | null): boolean {
+  return String(item?.type || '').toLowerCase() === 'webui'
+}
+
+function typeLabel(type?: string): string {
+  if (!type) return ''
+  return TYPE_LABELS[String(type).toLowerCase()] || type
+}
+
+function typeColor(type?: string): string {
+  const normalized = String(type || '').toLowerCase()
+  if (normalized === 'webui') return 'secondary'
+  if (normalized === 'download') return 'primary'
+  if (normalized === 'notification') return 'info'
+  return 'default'
+}
 
 function canDownload(item: PluginInfo): boolean {
   return Boolean(item.owner && item.repo && item.filename)
@@ -104,7 +128,7 @@ async function loadPlugins(refresh = false) {
   }
 }
 
-async function handleInstall(item: PluginInfo) {
+async function doInstall(item: PluginInfo) {
   const key = `install:${item.filename || item.id}`
   operatingKey.value = key
   try {
@@ -115,6 +139,26 @@ async function handleInstall(item: PluginInfo) {
   } finally {
     operatingKey.value = ''
   }
+}
+
+function handleInstall(item: PluginInfo) {
+  // WebUI 插件互斥提醒：若本地已装其他 WebUI 插件，安装前提示将自动替换旧 WebUI
+  if (isWebUIPlugin(item)) {
+    const otherWebUI = pluginList.value.find(
+        p => p.installed && isWebUIPlugin(p) && p.filename !== item.filename)
+    if (otherWebUI) {
+      replaceTarget.value = {next: item, existing: otherWebUI}
+      return
+    }
+  }
+  void doInstall(item)
+}
+
+async function confirmReplaceInstall() {
+  const target = replaceTarget.value?.next
+  replaceTarget.value = null
+  if (!target) return
+  await doInstall(target)
 }
 
 async function handleUpdateAll() {
@@ -322,6 +366,14 @@ onMounted(() => void loadPlugins(false))
             <div class="d-flex align-start justify-space-between ga-2">
               <div class="d-flex align-center flex-wrap ga-1 min-w-0">
                 <span class="text-subtitle-2 font-weight-bold">{{ item.name || item.filename }}</span>
+                <v-chip
+                    v-if="typeLabel(item.type)"
+                    :color="typeColor(item.type)"
+                    size="x-small"
+                    variant="tonal"
+                >
+                  {{ typeLabel(item.type) }}
+                </v-chip>
                 <v-chip v-if="item.installed && !item.hasUpdate" color="success" size="x-small" variant="tonal">
                   已安装
                 </v-chip>
@@ -433,16 +485,38 @@ onMounted(() => void loadPlugins(false))
       </v-card>
     </v-dialog>
 
+    <!-- 替换 WebUI 插件确认弹窗 -->
+    <v-dialog :model-value="Boolean(replaceTarget)" max-width="440" @update:model-value="replaceTarget = null">
+      <v-card>
+        <v-card-title>替换 WebUI 插件</v-card-title>
+        <v-card-text>
+          <p class="mb-0">
+            当前已安装其他 WebUI 插件「{{ replaceTarget?.existing.name || replaceTarget?.existing.filename }}」，
+            安装「{{ replaceTarget?.next.name || replaceTarget?.next.filename }}」将自动替换旧的 WebUI 插件，重启后生效。是否继续？
+          </p>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer/>
+          <v-btn variant="text" @click="replaceTarget = null">取消</v-btn>
+          <v-btn :loading="Boolean(operatingKey)" color="warning" variant="flat" @click="confirmReplaceInstall">
+            继续替换
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <!-- 卸载确认弹窗 -->
     <v-dialog :model-value="Boolean(deleteTarget)" max-width="420" @update:model-value="deleteTarget = null">
       <v-card>
         <v-card-title>卸载插件</v-card-title>
         <v-card-text>
           <p class="mb-0">
-            确定卸载插件「{{ deleteTarget?.name || deleteTarget?.filename }}」（<code>{{ deleteTarget?.filename }}</code>）吗？
+            确定卸载{{ isWebUIPlugin(deleteTarget) ? ' WebUI ' : '' }}插件「{{ deleteTarget?.name || deleteTarget?.filename }}」（<code>{{ deleteTarget?.filename }}</code>）吗？
           </p>
           <p class="text-caption text-medium-emphasis mt-2 mb-0">
-            卸载后需重启 ANI-RSS 生效。如果卸载的是当前正在使用的 WebUI 插件，重启后将自动恢复默认内置界面。
+            {{ isWebUIPlugin(deleteTarget)
+              ? '卸载并重启 ANI-RSS 后将恢复默认内置界面。'
+              : '卸载后需重启 ANI-RSS 生效。' }}
           </p>
         </v-card-text>
         <v-card-actions>
