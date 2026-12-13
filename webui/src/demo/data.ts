@@ -426,7 +426,7 @@ export function demoPluginSource(presetId: string, version: string) {
     const altPreset = presetId === 'vue' ? 'acg' : 'vue'
     const altId = `ani-rss-plugin-webui-${altPreset}`
     return {
-        tags: ['下载器', '官方', 'WEBUI', 'CSS', 'JAR'],
+        tags: ['下载器', '官方', 'WebUI'],
         currentAniVersion: '4.0.0',
         plugins: [
             {
@@ -459,7 +459,7 @@ export function demoPluginSource(presetId: string, version: string) {
                 minVersion: '4.0.0',
                 type: 'webui',
                 homepage: 'https://github.com/zzzwannasleep/ASSP',
-                tags: ['WEBUI', 'CSS', 'JAR'],
+                tags: ['WebUI'],
                 installed: true,
                 installedVersion: version,
                 hasUpdate: false,
@@ -477,7 +477,7 @@ export function demoPluginSource(presetId: string, version: string) {
                 minVersion: '4.0.0',
                 type: 'webui',
                 homepage: 'https://github.com/zzzwannasleep/ASSP',
-                tags: ['WEBUI', 'CSS', 'JAR'],
+                tags: ['WebUI'],
                 installed: false,
                 hasUpdate: false,
                 compatible: true,

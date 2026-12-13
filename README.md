@@ -29,7 +29,7 @@
 
 ## 安装与使用
 
-1. **插件市场一键安装（推荐）**：打开 `ani-rss`（`>= 4.0.0`）的「设置 → 插件」，筛选 `WEBUI` 分类，选择其中一款点击安装并重启即可。
+1. **插件市场一键安装（推荐）**：打开 `ani-rss`（`>= 4.0.0`）的「设置 → 插件」，筛选 `WebUI` 分类，选择其中一款点击安装并重启即可。
 2. **手动 / 网页上传安装**：从 [Releases](https://github.com/zzzwannasleep/ASSP/releases/latest) 下载任意一款 `ani-rss-plugin-webui-<id>.jar`，在「设置 → 插件 → 上传插件」中上传，或放入 `{configDir}/plugins/` 目录后重启 `ani-rss`。
 3. **恢复默认自带界面**：在「设置 → 插件」或「设置 → 关于」中卸载当前 WebUI 插件并重启即可。
 
