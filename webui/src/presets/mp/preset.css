@@ -47,3 +47,49 @@
 .v-field.v-field--variant-outlined.v-field--focused {
     background-color: rgba(var(--v-theme-primary), .08);
 }
+
+/* 侧栏激活项：标题、图标、右侧计数统一高对比纯白，避免 text-primary 在紫色渐变上发暗 */
+.v-navigation-drawer .v-list-item--active,
+.v-navigation-drawer .v-list-item--active .v-list-item-title,
+.v-navigation-drawer .v-list-item--active .v-icon,
+.v-navigation-drawer .v-list-item--active .v-list-item__append,
+.v-navigation-drawer .v-list-item--active .v-list-item__append * {
+    color: #ffffff !important;
+}
+
+.v-navigation-drawer .v-list-item--active .v-list-item__append .count {
+    opacity: 1;
+    font-weight: 500;
+}
+
+/* 下拉菜单（v-select / v-combobox / v-menu）选中项：纯白字压主色底，避免紫字压紫底对比度不足 */
+.v-overlay.v-menu .v-list-item--active {
+    background-color: rgb(var(--v-theme-primary)) !important;
+    color: #ffffff !important;
+}
+
+.v-overlay.v-menu .v-list-item--active .v-list-item__overlay {
+    opacity: 0 !important;
+}
+
+.v-overlay.v-menu .v-list-item--active .v-list-item-title,
+.v-overlay.v-menu .v-list-item--active .v-list-item-subtitle,
+.v-overlay.v-menu .v-list-item--active .v-icon {
+    color: #ffffff !important;
+    font-weight: 500;
+}
+
+/* StringListField / v-combobox 规则标签（如排除规则）：柔和主色 tonal，融入 MoviePilot 紫调体系 */
+.v-combobox .v-combobox__selection .v-chip {
+    background-color: rgba(var(--v-theme-primary), .12) !important;
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+.v-combobox .v-combobox__selection .v-chip .v-chip__underlay {
+    opacity: 0 !important;
+}
+
+.v-theme--dark .v-combobox .v-combobox__selection .v-chip {
+    background-color: rgba(var(--v-theme-primary), .22) !important;
+    color: #d6c2ff !important;
+}

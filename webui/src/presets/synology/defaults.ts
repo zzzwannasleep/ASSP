@@ -1,4 +1,5 @@
 import type {ThemeDefinition} from 'vuetify'
+import './preset.css'
 
 /**
  * DSM 的控件默认值：小圆角、描边输入框、实心主按钮 + 描边次按钮。

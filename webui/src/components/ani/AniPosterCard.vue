@@ -229,7 +229,8 @@ function openBgm() {
     position: absolute;
     top: 10px;
     left: 10px;
-    background: rgba(0, 0, 0, .45);
+    background: rgba(0, 0, 0, .58);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .75);
     border-radius: 50%;
 }
 
@@ -272,8 +273,9 @@ function openBgm() {
     }
 
     /* 按钮浮出来时把文字往上让，两者叠在一起谁都看不清 */
-    .poster-card:hover .veil {
-        padding-bottom: 44px;
+    .poster-card:hover .veil,
+    .poster-card:focus-within .veil {
+        padding-bottom: 56px;
     }
 }
 

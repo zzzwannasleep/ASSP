@@ -139,7 +139,7 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
     padding: 5px 10px;
     border: 1px solid rgba(128, 128, 128, .4);
     border-radius: 6px;
-    background: transparent;
+    background: rgb(var(--v-theme-surface));
     color: inherit;
     font-size: .8125rem;
     cursor: pointer;
@@ -147,8 +147,13 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
 }
 
 .counter:hover {
-    background: rgba(var(--v-theme-on-surface), .06);
+    background: linear-gradient(rgba(var(--v-theme-on-surface), .06), rgba(var(--v-theme-on-surface), .06)),
+        rgb(var(--v-theme-surface));
     border-color: rgba(128, 128, 128, .6);
+}
+
+.counter:focus-visible {
+    outline-offset: 1px;
 }
 
 .counter-label {
@@ -225,6 +230,11 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
 
 .link:hover {
     text-decoration: underline;
+}
+
+.link:focus-visible {
+    outline-offset: 2px;
+    border-radius: 3px;
 }
 
 .count-badge {

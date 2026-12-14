@@ -188,8 +188,9 @@ async function removeTorrents() {
 </script>
 
 <template>
-  <v-dialog v-model="dialog" :fullscreen="mobile" max-width="920" scrollable @after-leave="emit('close')">
-    <v-card :loading="loading">
+  <v-dialog v-model="dialog" :fullscreen="mobile" max-width="1160" scrollable @after-leave="emit('close')">
+    <v-card>
+      <v-progress-linear v-if="loading" color="primary" indeterminate/>
       <v-card-title class="d-flex align-center">
         <span class="text-truncate">预览 · {{ item.title }}</span>
         <v-spacer/>
@@ -261,21 +262,21 @@ async function removeTorrents() {
           <v-table class="grid" density="compact" fixed-header>
             <thead>
             <tr>
-              <th style="width: 48px">
+              <th style="width: 44px">
                 <v-checkbox-btn :indeterminate="picked.length > 0 && !allPicked" :model-value="allPicked"
                                 density="compact" @update:model-value="toggleAll"/>
               </th>
-              <th style="width: 52px">集</th>
-              <th style="width: 76px">下载</th>
-              <th style="width: 88px">本地</th>
-              <th style="width: 78px">RSS</th>
-              <th style="width: 130px">字幕组</th>
-              <th style="min-width: 300px">标题</th>
-              <th style="min-width: 240px">重命名后</th>
-              <th style="width: 112px">发布时间</th>
-              <th style="width: 92px">大小</th>
-              <th style="width: 132px">InfoHash</th>
-              <th style="width: 48px"/>
+              <th style="width: 48px">集</th>
+              <th style="width: 68px">下载</th>
+              <th style="width: 78px">本地</th>
+              <th style="width: 66px">RSS</th>
+              <th style="width: 112px">字幕组</th>
+              <th style="min-width: 220px">标题</th>
+              <th style="min-width: 190px">重命名后</th>
+              <th style="width: 100px">发布时间</th>
+              <th style="width: 78px">大小</th>
+              <th style="width: 96px">InfoHash</th>
+              <th style="width: 44px"/>
             </tr>
             </thead>
             <tbody>
@@ -300,7 +301,7 @@ async function removeTorrents() {
                 <v-chip v-if="it.master" color="primary" size="x-small" variant="tonal">主</v-chip>
                 <v-chip v-else color="warning" size="x-small" variant="flat">备用</v-chip>
               </td>
-              <td class="text-caption">{{ it.subgroup || '—' }}</td>
+              <td class="text-caption subgroup-cell">{{ it.subgroup || '—' }}</td>
               <!-- 标题和重命名各占一列。叠在一格里省宽度，但两边对不齐，
                    要核对「这条被改成了什么」得一行一行上下看 -->
               <td class="text-body-2">{{ it.title }}</td>
@@ -376,7 +377,11 @@ async function removeTorrents() {
 }
 
 .grid :deep(table) {
-    min-width: 1360px;
+    min-width: 1040px;
+}
+
+.subgroup-cell {
+    white-space: nowrap;
 }
 
 .grid :deep(th) {

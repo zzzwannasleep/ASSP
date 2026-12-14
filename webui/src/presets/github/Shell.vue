@@ -124,9 +124,23 @@ const menu = ref(false)
     background: rgba(255, 255, 255, .06);
 }
 
+.gh-header :deep(.v-field__outline) {
+    color: rgba(240, 246, 252, .24);
+}
+
+.gh-header :deep(.v-field--focused .v-field__outline) {
+    color: #4493f8;
+}
+
 .gh-header :deep(.v-field__input),
-.gh-header :deep(.v-field__prepend-inner .v-icon) {
+.gh-header :deep(.v-field__prepend-inner .v-icon),
+.gh-header :deep(.v-field__clearable .v-icon) {
     color: #c9d1d9;
+}
+
+/* 深色顶栏在浅色模式下也固定为 #161b22，焦点环改用亮蓝保证对比度 */
+.gh-header :deep(:focus-visible) {
+    outline-color: #4493f8;
 }
 
 .gh-tabs {

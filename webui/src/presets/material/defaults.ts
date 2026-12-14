@@ -20,18 +20,16 @@ export const dark: ThemeDefinition = {
 }
 
 export const defaults = {
-    /* M3 的输入框就是 filled，圆角只在上面两个角 —— Vuetify 的 filled 正好是这个形 */
-    VTextField: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    /* VCombobox / VFileInput 跟着 VTextField 走。
-       不写的话它们用的是 Vuetify 的出厂默认 variant: 'filled' —— 于是「匹配」「排除」
-       这几栏在任何一款界面里都是同一副填充底 + 悬停变色的样子，
-       跟旁边所有输入框都不一样，还平白多出一层 hover 底色。 */
-    VCombobox: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    VFileInput: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    VSelect: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    VTextarea: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    VNumberInput: {variant: 'filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    /* M3 圆角 tonal 容器输入控件，与药丸按钮和大圆角卡片保持一致 */
+    VTextField: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    /* VCombobox / VFileInput 跟着 VTextField 走，保证筛选栏、设置页、弹窗里的输入形态统一。 */
+    VCombobox: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    VFileInput: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    VSelect: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    VTextarea: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
+    VNumberInput: {variant: 'solo-filled' as const, flat: true, rounded: 'lg' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
     VBtn: {variant: 'flat' as const, rounded: 'pill'},
+    VTab: {rounded: 'pill' as const},
     VCard: {rounded: 'xl', flat: true},
     VChip: {rounded: 'md'},
 }

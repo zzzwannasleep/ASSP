@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useDisplay} from 'vuetify'
+import type {Ani} from '@shared/types'
 import {formatEpisodes, fromNow} from '@shared/format'
 import {useAniScreen} from '@/composables/useAniScreen'
 import AniCard from '@/components/ani/AniCard.vue'
@@ -27,10 +28,20 @@ const headers = [
   {title: '更新', key: 'lastDownloadTime', width: 140},
   {title: '', key: 'actions', sortable: false, align: 'end' as const, width: 190},
 ]
+
+function subtitleOf(item: Ani): string {
+  const primary = item.title?.trim() ?? ''
+  const tmdb = item.themoviedbName?.trim() ?? ''
+  if (tmdb && tmdb !== primary) return tmdb
+  const jp = item.jpTitle?.trim() ?? ''
+  if (jp && jp !== primary) return jp
+  if (item.season != null && item.season > 0) return `第 ${item.season} 季`
+  return ''
+}
 </script>
 
 <template>
-  <div class="pa-4 pb-16">
+  <div class="pa-4 subs-page">
     <div class="d-flex align-center flex-wrap ga-3 mb-4">
       <!--
         一颗按钮来回切，不用 v-btn-toggle 的分段按钮。
@@ -111,7 +122,9 @@ const headers = [
             <template #item.title="{item}">
               <div class="py-1 cell-w">
                 <div class="font-weight-medium ellipsis">{{ item.title }}</div>
-                <div class="text-caption text-medium-emphasis ellipsis">{{ item.themoviedbName || '—' }}</div>
+                <div v-if="subtitleOf(item)" class="text-caption text-medium-emphasis ellipsis">
+                  {{ subtitleOf(item) }}
+                </div>
               </div>
             </template>
             <template #item.subgroup="{item}">
@@ -167,6 +180,11 @@ const headers = [
 </template>
 
 <style scoped>
+/* 底部留足空间避开右下角扩展 FAB，避免滚动到底部时遮挡操作按钮 */
+.subs-page {
+    padding-bottom: 96px;
+}
+
 .m3-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));

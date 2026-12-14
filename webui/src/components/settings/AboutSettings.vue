@@ -492,27 +492,30 @@ async function doStop(status: number) {
       </v-card-text>
     </v-card>
 
-    <v-divider class="mb-4"/>
+    <v-card class="mb-2" variant="flat">
+      <v-card-title class="text-subtitle-2">服务</v-card-title>
+      <v-divider/>
+      <v-card-text>
+        <div class="d-flex flex-wrap ga-2 mb-4">
+          <v-btn prepend-icon="mdi-restart" variant="tonal" @click="confirmStop = RESTART">重启服务</v-btn>
+          <v-btn color="error" prepend-icon="mdi-power" variant="tonal" @click="confirmStop = SHUTDOWN">
+            停止服务
+          </v-btn>
+        </div>
 
-    <div class="text-subtitle-2 mb-2">服务</div>
-    <div class="d-flex flex-wrap ga-2 mb-4">
-      <v-btn prepend-icon="mdi-restart" variant="tonal" @click="confirmStop = RESTART">重启服务</v-btn>
-      <v-btn color="error" prepend-icon="mdi-power" variant="tonal" @click="confirmStop = SHUTDOWN">
-        停止服务
-      </v-btn>
-    </div>
-
-    <div class="d-flex flex-wrap ga-3 text-caption">
-      <a class="text-medium-emphasis touch-link" href="https://docs.wushuo.top" rel="noopener" target="_blank">文档</a>
-      <a class="text-medium-emphasis touch-link" href="https://github.com/wushuo894/ani-rss" rel="noopener" target="_blank">
-        GitHub
-      </a>
-      <!-- 上游关于页给了四个入口，我们之前只留了两个 -->
-      <a class="text-medium-emphasis touch-link" href="https://docs.wushuo.top/history" rel="noopener" target="_blank">
-        更新历史
-      </a>
-      <a class="text-medium-emphasis touch-link" href="https://t.me/ani_rss" rel="noopener" target="_blank">TG 群</a>
-    </div>
+        <div class="d-flex flex-wrap ga-3 text-caption">
+          <a class="text-medium-emphasis touch-link" href="https://docs.wushuo.top" rel="noopener" target="_blank">文档</a>
+          <a class="text-medium-emphasis touch-link" href="https://github.com/wushuo894/ani-rss" rel="noopener" target="_blank">
+            GitHub
+          </a>
+          <!-- 上游关于页给了四个入口，我们之前只留了两个 -->
+          <a class="text-medium-emphasis touch-link" href="https://docs.wushuo.top/history" rel="noopener" target="_blank">
+            更新历史
+          </a>
+          <a class="text-medium-emphasis touch-link" href="https://t.me/ani_rss" rel="noopener" target="_blank">TG 群</a>
+        </div>
+      </v-card-text>
+    </v-card>
 
     <v-dialog v-model="confirmRestore" max-width="400">
       <v-card>

@@ -40,7 +40,7 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
       </v-card>
     </div>
 
-    <!-- ── 今天更新：M3 的横向卡片轨道 ── -->
+    <!-- ── 今天更新：M3 响应式卡片网格 ── -->
     <div class="d-flex align-center mb-3">
       <h2 class="title-m">今天更新</h2>
       <v-spacer/>
@@ -71,7 +71,7 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
         </v-card>
       </template>
 
-      <v-empty-state v-else class="w-100" icon="mdi-sleep" text="今天没有番要更新" title="今天休息"/>
+      <v-empty-state v-else class="track-empty w-100" icon="mdi-sleep" text="今天没有番要更新" title="今天休息"/>
     </div>
 
     <div class="two-col">
@@ -169,19 +169,19 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
     margin-top: 2px;
 }
 
-/* M3 的横向卡片轨道 */
+/* M3 今天更新：响应式卡片网格，避免横向滚动条与右边缘裁切 */
 .track {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
     gap: 16px;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding-bottom: 8px;
-    scrollbar-width: thin;
 }
 
 .track-item {
-    flex: 0 0 clamp(180px, 44vw, 240px);
-    scroll-snap-align: start;
+    min-width: 0;
+}
+
+.track-empty {
+    grid-column: 1 / -1;
 }
 
 .track-title {

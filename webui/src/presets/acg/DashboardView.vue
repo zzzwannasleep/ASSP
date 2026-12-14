@@ -82,7 +82,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 <template>
   <div>
     <!-- ── 今天 ── -->
-    <div class="d-flex align-center ga-3 pa-6">
+    <div class="d-flex align-center ga-3 px-6 pt-5 pb-3">
       <h1 class="hero-title">{{ d.todayLabel.value || '今天' }}</h1>
       <v-chip v-if="d.today.value.length" size="small" variant="flat">{{ d.today.value.length }} 部</v-chip>
       <v-spacer/>
@@ -92,8 +92,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 
     <!-- 横向轨道：一屏放不下就左右滑，不换行 —— 换行会把「今天」这一组切成好几层，
          视线要来回扫，就没有「今天就这些」的一眼感 -->
-    <div class="rail-wrap mb-8">
-      <div ref="rail" class="rail pl-6 pb-6 pt-6" @scroll.passive="sync" @wheel="onWheel">
+    <div class="rail-wrap mb-5">
+      <div ref="rail" class="rail" @scroll.passive="sync" @wheel="onWheel">
         <template v-if="d.firstLoad.value">
           <div v-for="i in 6" :key="i" class="rail-item">
             <div class="sk" style="aspect-ratio: .7; width: 100%"/>
@@ -133,16 +133,16 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
     </div>
 
     <!-- ── 数字：一行药丸，不占版面 ── -->
-    <div class="pill-row mb-8 ml-6">
+    <div class="pill-row mb-5 mx-6">
       <v-chip v-for="(s, i) in d.stats.value" :key="s.key" :prepend-icon="s.icon" :style="{'--i': i}"
               :to="s.to" class="ani-in stat-pill" size="large" variant="flat">
         <strong class="mr-1">{{ s.value }}</strong>{{ s.label }}
       </v-chip>
     </div>
 
-    <div class="two-col ml-6">
+    <div class="two-col mx-6 pb-6">
       <!-- ── 下载中 ── -->
-      <section>
+      <section class="sec-panel">
         <h2 class="sec-title">下载中</h2>
         <div v-if="d.torrents.downloading.length" class="dl-list">
           <div v-for="(t, i) in d.torrents.downloading.slice(0, 6)" :key="t.hash" :style="{'--i': i}"
@@ -158,7 +158,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
       </section>
 
       <!-- ── 停更提醒 ── -->
-      <section>
+      <section class="sec-panel">
         <h2 class="sec-title">
           疑似停更
           <v-chip v-if="d.stalled.value.length" class="ml-2" color="warning" size="x-small" variant="flat">
@@ -176,7 +176,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
     </div>
 
     <!-- 首屏还在转的时候，下面这堆也给个占位，免得整页只有一排灰海报 -->
-    <div v-if="d.firstLoad.value" class="dl-list mt-4">
+    <div v-if="d.firstLoad.value" class="dl-list mt-4 mx-6">
       <AniSkeleton :count="3" shape="row"/>
     </div>
   </div>
@@ -213,13 +213,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
     display: flex;
     gap: 16px;
     overflow-x: auto;
-    /* 抬起动作会超出轨道上沿，不留出空间的话阴影和位移都会被裁掉 */
-    padding: 10px 4px 16px;
-    /*
-     * 左边不抵消：这条轨道要从左边 24px 起、右边一直通到屏幕边，
-     * 左内边距是模板上的 pl-6 给的，抵消掉就等于没给。
-     */
-    margin: -10px -4px -16px 0;
+    /* 上下留出抬起与阴影空间，左右对称 24px 与下方内容对齐 */
+    padding: 12px 24px 16px;
+    margin: 0;
     /* 滚动条藏掉：一条横杠横在首屏正中间，比它引导的海报还抢眼。
        它的两个作用改由两侧按钮承担 —— 见 .rail-nav */
     scrollbar-width: none;
@@ -350,7 +346,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 .two-col {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
+    gap: 20px;
 }
 
 .two-col > * {
@@ -360,11 +356,28 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 @media (min-width: 900px) {
     .two-col {
         grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-        gap: 40px;
+        gap: 24px;
     }
 }
 
+.sec-panel {
+    padding: 16px 18px;
+    border-radius: var(--ani-radius, 14px);
+    background: rgba(var(--v-theme-surface), 0.78);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+    border: 1px solid rgba(255, 255, 255, .24);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, .14);
+}
+
+:global(html[data-ani-mode="light"]) .sec-panel {
+    border-color: rgba(16, 24, 48, .12);
+    box-shadow: 0 4px 18px rgba(16, 24, 48, .08);
+}
+
 .sec-title {
+    display: flex;
+    align-items: center;
     font-family: var(--ani-font-title, inherit);
     font-size: 1.05rem;
     font-weight: 600;
@@ -374,16 +387,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 .dl-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .dl-row {
     padding: 10px 12px;
-    border-radius: var(--ani-radius, 14px);
-    /* 这一行是卡片不是外壳，跟 --ani-card-alpha 走（缺省回退到外壳那档） */
-    background: rgba(var(--v-theme-surface), var(--ani-card-alpha, var(--ani-surface-alpha, 1)));
-    backdrop-filter: blur(var(--ani-panel-blur, 0px));
-    border: 1px solid rgba(255, 255, 255, .22);
+    border-radius: calc(var(--ani-radius, 14px) - 4px);
+    background: rgba(var(--v-theme-surface-variant), 0.52);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
     min-width: 0;
 }
 
@@ -399,23 +410,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', sync))
 .dl-pct {
     flex: 0 0 auto;
     font-size: .72rem;
-    opacity: .72;
+    opacity: .78;
     font-variant-numeric: tabular-nums;
 }
 
-/*
- * 空态那句话也要有底板。
- * 壁纸是随机图，这句话直接铺在图上时经常一个字都读不出来 ——
- * 有底板就跟旁边的下载卡是一套，也不会因为换了张图突然消失。
- */
 .empty-line {
-    padding: 14px 12px;
-    border-radius: var(--ani-radius, 14px);
-    /* 这一行是卡片不是外壳，跟 --ani-card-alpha 走（缺省回退到外壳那档） */
-    background: rgba(var(--v-theme-surface), var(--ani-card-alpha, var(--ani-surface-alpha, 1)));
-    backdrop-filter: blur(var(--ani-panel-blur, 0px));
-    border: 1px solid rgba(255, 255, 255, .22);
-    font-size: .85rem;
-    opacity: .8;
+    margin: 0;
+    padding: 8px 2px;
+    font-size: .875rem;
+    color: rgba(var(--v-theme-on-surface), 0.78);
 }
 </style>

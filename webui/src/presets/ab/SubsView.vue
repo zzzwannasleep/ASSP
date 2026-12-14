@@ -47,10 +47,11 @@ const dot = (a: Ani) => (!a.enable ? 'rgb(var(--v-theme-secondary))' : a.ova ? '
       <AniFilterBar/>
       <v-spacer/>
       <v-btn :active="s.selectMode.value"
+             :color="s.selectMode.value ? 'primary' : 'surface-variant'"
              :icon="mobile ? (s.selectMode.value ? 'mdi-close' : 'mdi-checkbox-multiple-marked-outline') : undefined"
              :prepend-icon="mobile ? undefined : (s.selectMode.value ? 'mdi-close' : 'mdi-checkbox-multiple-marked-outline')"
              :text="mobile ? undefined : (s.selectMode.value ? '退出多选' : '多选')"
-             color="surface-variant" title="多选" @click="s.toggleSelectMode()"/>
+             title="多选" @click="s.toggleSelectMode()"/>
     </div>
 
     <AniBatchBar :s="s" rounded="md"/>
@@ -78,7 +79,8 @@ const dot = (a: Ani) => (!a.enable ? 'rgb(var(--v-theme-secondary))' : a.ova ? '
           </div>
 
           <div class="wall">
-            <div v-for="(a, i) in w.items" :key="a.id" :class="{'is-off': !a.enable, 'is-touch': isTouch}"
+            <div v-for="(a, i) in w.items" :key="a.id"
+                 :class="{'is-off': !a.enable, 'is-touch': isTouch, 'is-selected': s.selectMode.value && !!a.id && s.ani.selected.has(a.id)}"
                  :style="{'--i': i}" class="ab-card ani-in" @click="s.selectMode.value && s.on.toggle(a)">
               <div class="art cover-hit" @click.stop="s.on.coverClick(a)">
                 <v-img :alt="a.title" :src="cover(a)" aspect-ratio="0.714" cover>
@@ -94,14 +96,14 @@ const dot = (a: Ani) => (!a.enable ? 'rgb(var(--v-theme-secondary))' : a.ova ? '
                   </template>
                 </v-img>
 
-                <!-- 悬停蒙层：暗 + 模糊，正中一颗圆按钮。触屏这层不出现，见样式里的 .is-touch -->
-                <div class="veil">
+                <!-- 悬停蒙层：暗 + 模糊，正中一颗圆按钮。触屏和多选模式下不出现 -->
+                <div v-if="!s.selectMode.value" class="veil">
                   <v-btn class="round" color="primary" icon="mdi-pencil" size="44"
                          title="编辑" @click.stop="s.on.edit(a)"/>
                 </div>
 
-                <!-- 动作菜单挂右上角。触屏常驻，鼠标下跟着蒙层一起出现 -->
-                <v-menu>
+                <!-- 动作菜单挂右上角。触屏常驻，鼠标下跟着蒙层一起出现；多选模式下隐藏避免拥挤误触 -->
+                <v-menu v-if="!s.selectMode.value">
                   <template #activator="{props}">
                     <!-- 触屏撑到 40：手指够不着 28px 的热区，test:mobile 量的就是这个 -->
                     <v-btn v-bind="props" :size="isTouch ? 40 : 28" class="more" icon="mdi-dots-horizontal"
@@ -115,12 +117,14 @@ const dot = (a: Ani) => (!a.enable ? 'rgb(var(--v-theme-secondary))' : a.ova ? '
                 </v-menu>
 
                 <v-checkbox v-if="s.selectMode.value" :model-value="!!a.id && s.ani.selected.has(a.id)"
-                            class="pick" density="compact" hide-details @click.stop="s.on.toggle(a)"/>
+                            class="pick" color="primary" density="compact"
+                            false-icon="mdi-circle-outline" hide-details true-icon="mdi-check-circle"
+                            @click.stop="s.on.toggle(a)"/>
 
                 <span v-if="s.prefs.showScore && a.score" class="score">{{ a.score.toFixed(1) }}</span>
               </div>
 
-              <div :title="a.title" class="name" @click.stop="s.on.edit(a)">{{ a.title }}</div>
+              <div :title="a.title" class="name" @click.stop="s.selectMode.value ? s.on.toggle(a) : s.on.edit(a)">{{ a.title }}</div>
 
               <div class="tags">
                 <span class="tag"><i :style="{background: dot(a)}"/>{{ a.enable ? (a.ova ? 'OVA' : 'TV') : '停用' }}</span>
@@ -259,10 +263,31 @@ const dot = (a: Ani) => (!a.enable ? 'rgb(var(--v-theme-secondary))' : a.ova ? '
     opacity: 1;
 }
 
+.ab-card.is-selected .art {
+    box-shadow: 0 0 0 2px rgb(var(--v-theme-primary));
+}
+
 .pick {
     position: absolute;
-    top: 0;
-    left: 2px;
+    top: 6px;
+    left: 6px;
+    z-index: 2;
+    background: rgba(15, 23, 42, .68);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .82);
+    border-radius: 50%;
+}
+
+.ab-card.is-selected .pick {
+    background: #fff;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .92);
+}
+
+.pick :deep(.v-selection-control) {
+    min-height: 28px;
+}
+
+.pick :deep(.v-selection-control:not(.v-selection-control--dirty) .v-selection-control__input) {
+    color: #fff;
 }
 
 .score {

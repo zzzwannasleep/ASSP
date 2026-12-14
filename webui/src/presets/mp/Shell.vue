@@ -209,7 +209,7 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
  */
 .mp-nav :deep(.v-list-item--active) {
     background: linear-gradient(270deg, rgb(var(--v-theme-primary)) 0%, #fff 300%);
-    color: rgb(var(--v-theme-on-primary));
+    color: #ffffff !important;
     box-shadow: var(--mp-elev-3);
 }
 
@@ -219,14 +219,21 @@ onUnmounted(() => window.removeEventListener('scroll', onScroll))
 }
 
 /*
- * 标题和图标要单独钉一次白色。
+ * 标题、图标和右侧计数徽章要单独钉成纯白色。
  * v-list 上挂着 color="primary"（MP 的 defaults 就是这么写的），选中项因此拿到一个
- * text-primary 的类 —— 紫字压在紫渐变上，实测「总览」两个字几乎看不见。
- * 父元素上的 color 继承不过去，因为那个类是直接写在标题元素上的。
+ * text-primary 的类 —— 紫字压在紫渐变上，标题和右侧 .count 几乎看不见。
+ * 父元素上的 color 继承不过去，统一显式强钉 #ffffff。
  */
 .mp-nav :deep(.v-list-item--active .v-list-item-title),
-.mp-nav :deep(.v-list-item--active .v-icon) {
-    color: rgb(var(--v-theme-on-primary));
+.mp-nav :deep(.v-list-item--active .v-icon),
+.mp-nav :deep(.v-list-item--active .v-list-item__append),
+.mp-nav :deep(.v-list-item--active .count) {
+    color: #ffffff !important;
+}
+
+.mp-nav :deep(.v-list-item--active .count) {
+    opacity: 1;
+    font-weight: 500;
 }
 
 .count {

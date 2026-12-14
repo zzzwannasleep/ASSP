@@ -184,6 +184,19 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
     scrollbar-width: thin;
 }
 
+.cal::-webkit-scrollbar {
+    height: 6px;
+}
+
+.cal::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(var(--v-theme-on-surface), .22);
+}
+
+.cal::-webkit-scrollbar-track {
+    background: transparent;
+}
+
 .col {
     min-width: 0;
     border-radius: 8px;
@@ -213,13 +226,12 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
     font-variant-numeric: tabular-nums;
 }
 
+/* 不在每列内部做独立纵向滚动，避免七列并排出现七条原生滚动条，也让一周忙闲一眼可见 */
 .col-body {
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 8px;
-    max-height: 46vh;
-    overflow-y: auto;
 }
 
 .cell {

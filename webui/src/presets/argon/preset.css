@@ -44,3 +44,38 @@
     outline: none;
     box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), .34);
 }
+
+/* 顶栏层级低于 Vuetify 弹窗遮罩（2400），避免弹窗顶部被顶栏压住且遮罩盖不住顶栏 */
+.v-app-bar.ag-bar {
+    z-index: 1000 !important;
+}
+
+.v-overlay.v-dialog {
+    z-index: 2400 !important;
+}
+
+/* 输入框内层原生 input 不重复画直角光晕，由外层圆角/胶囊 .v-field 承接焦点态 */
+.v-field input:focus,
+.v-field input:focus-visible,
+.v-field textarea:focus,
+.v-field textarea:focus-visible,
+.v-field__input:focus,
+.v-field__input:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.ag-search .v-field--focused {
+    box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), .32);
+}
+
+/* 设置页与弹窗标签栏保持干净的下划线激活指示，不叠加直角灰底焦点框 */
+.v-tabs .v-tab:focus,
+.v-tabs .v-tab:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.v-tabs .v-tab.v-tab--selected > .v-btn__overlay {
+    opacity: 0 !important;
+}

@@ -140,3 +140,21 @@
     margin: -12px;
     padding: 12px;
 }
+
+/* ── 开关未选中态对比度基线 ── */
+/* 浅色主题下默认未选中开关轨道接近纯白，叠在白卡上几乎看不见；补一条清晰但克制的中性轨道与描边 */
+.v-switch .v-selection-control:not(.v-selection-control--dirty) .v-switch__track {
+    background-color: rgba(var(--v-theme-on-surface), .18);
+    border: 1px solid rgba(var(--v-theme-on-surface), .28);
+    opacity: 1;
+}
+
+/* ── 消除圆角输入框 / 标签点击后的浏览器直角黑框 ── */
+.v-field__input:focus {
+    outline: none;
+}
+
+.v-tab:focus:not(:focus-visible),
+.v-btn:focus:not(:focus-visible) {
+    outline: none;
+}

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /* 演示构建才有那枚左下角徽标 */
 const isDemo = __DEMO__
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, ref, watch} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import * as api from '@shared/api'
 import {useConfigStore} from '@/stores/config'
@@ -44,6 +44,11 @@ const config = computed(() => store.config)
 const testing = ref('')
 const registeredTools = ref<string[]>([])
 const downloadSections = computed(() => buildDownloadSections(registeredTools.value))
+const bodyEl = ref<HTMLElement | null>(null)
+
+watch(tab, () => {
+  if (bodyEl.value) bodyEl.value.scrollTop = 0
+})
 
 onMounted(() => {
   void store.load()
@@ -107,10 +112,10 @@ async function testIpWhitelist() {
 
     <v-progress-linear v-if="store.loading" indeterminate/>
 
-    <div class="pa-4 settings-body">
+    <div ref="bodyEl" class="pa-4 settings-body">
       <v-tabs-window v-model="tab">
         <!-- ══ 下载设置 ══ -->
-        <v-tabs-window-item value="download">
+        <v-tabs-window-item value="download" :transition="false" :reverse-transition="false">
           <v-expansion-panels multiple variant="accordion" :model-value="[0, 1, 2]">
             <v-expansion-panel v-for="s in downloadSections" :key="s.title" :title="s.title">
               <template #text>
@@ -126,7 +131,7 @@ async function testIpWhitelist() {
         </v-tabs-window-item>
 
         <!-- ══ 基本设置 ══ -->
-        <v-tabs-window-item value="basic">
+        <v-tabs-window-item value="basic" :transition="false" :reverse-transition="false">
           <v-expansion-panels variant="accordion">
             <!-- 页面设置里有一半是浏览器本地偏好，单独做一个组件 -->
             <v-expansion-panel title="页面设置">
@@ -158,57 +163,73 @@ async function testIpWhitelist() {
         </v-tabs-window-item>
 
         <!-- ══ 全局排除 ══ -->
-        <v-tabs-window-item value="exclude">
-          <SettingSection :config="config" :section="EXCLUDE_SECTION"/>
+        <v-tabs-window-item value="exclude" :transition="false" :reverse-transition="false">
+          <v-card class="settings-panel" variant="flat">
+            <v-card-text>
+              <SettingSection :config="config" :section="EXCLUDE_SECTION"/>
+            </v-card-text>
+          </v-card>
         </v-tabs-window-item>
 
         <!-- ══ 代理 ══ -->
-        <v-tabs-window-item value="proxy">
-          <SettingSection :config="config" :section="PROXY_SECTION">
-            <v-btn :loading="testing === 'proxy'" prepend-icon="mdi-lan-connect" variant="tonal" @click="testProxy">
-              测试代理
-            </v-btn>
-          </SettingSection>
+        <v-tabs-window-item value="proxy" :transition="false" :reverse-transition="false">
+          <v-card class="settings-panel" variant="flat">
+            <v-card-text>
+              <SettingSection :config="config" :section="PROXY_SECTION">
+                <v-btn :loading="testing === 'proxy'" prepend-icon="mdi-lan-connect" variant="tonal" @click="testProxy">
+                  测试代理
+                </v-btn>
+              </SettingSection>
+            </v-card-text>
+          </v-card>
         </v-tabs-window-item>
 
         <!-- ══ 登录 ══ -->
-        <v-tabs-window-item value="login">
-          <div v-if="config.login" class="mb-6">
-            <div class="text-subtitle-2 mb-1">账号</div>
-            <div class="text-caption text-medium-emphasis mb-3">密码留空表示不修改。</div>
-            <v-text-field v-model="config.login.username" autocomplete="off" class="mb-3" label="用户名"/>
-            <v-text-field v-model="config.login.password" autocomplete="new-password" label="新密码"
-                          placeholder="留空则不修改" type="password"/>
-          </div>
+        <v-tabs-window-item value="login" :transition="false" :reverse-transition="false">
+          <v-card class="settings-panel" variant="flat">
+            <v-card-text>
+              <div v-if="config.login" class="mb-6">
+                <div class="text-subtitle-2 mb-1">账号</div>
+                <div class="text-caption text-medium-emphasis mb-3">密码留空表示不修改。</div>
+                <v-text-field v-model="config.login.username" autocomplete="off" class="mb-3" label="用户名"/>
+                <v-text-field v-model="config.login.password" autocomplete="new-password" label="新密码"
+                              placeholder="留空则不修改" type="password"/>
+              </div>
 
-          <template v-for="s in LOGIN_SECTIONS.slice(1)" :key="s.title">
-            <div class="text-subtitle-2 mb-2 mt-4">{{ s.title }}</div>
-            <SettingSection :config="config" :section="s">
-              <v-btn v-if="s.title === '访问控制'" :loading="testing === 'ip'" class="mt-2"
-                     prepend-icon="mdi-ip-network-outline" variant="tonal" @click="testIpWhitelist">
-                测试当前 IP
-              </v-btn>
-            </SettingSection>
-          </template>
+              <template v-for="s in LOGIN_SECTIONS.slice(1)" :key="s.title">
+                <div class="text-subtitle-2 mb-2 mt-4">{{ s.title }}</div>
+                <SettingSection :config="config" :section="s">
+                  <v-btn v-if="s.title === '访问控制'" :loading="testing === 'ip'" class="mt-2"
+                         prepend-icon="mdi-ip-network-outline" variant="tonal" @click="testIpWhitelist">
+                    测试当前 IP
+                  </v-btn>
+                </SettingSection>
+              </template>
+            </v-card-text>
+          </v-card>
         </v-tabs-window-item>
 
         <!-- ══ 通知 ══ -->
-        <v-tabs-window-item value="notification">
-          <NotificationSettings :config="config"/>
+        <v-tabs-window-item value="notification" :transition="false" :reverse-transition="false">
+          <v-card class="settings-panel" variant="flat">
+            <v-card-text>
+              <NotificationSettings :config="config"/>
+            </v-card-text>
+          </v-card>
         </v-tabs-window-item>
 
         <!-- ══ 插件 ══ -->
-        <v-tabs-window-item value="plugin">
+        <v-tabs-window-item value="plugin" :transition="false" :reverse-transition="false">
           <PluginSettings/>
         </v-tabs-window-item>
 
         <!-- ══ 捐赠 ══ -->
-        <v-tabs-window-item value="afdian">
+        <v-tabs-window-item value="afdian" :transition="false" :reverse-transition="false">
           <AfdianSettings :config="config"/>
         </v-tabs-window-item>
 
         <!-- ══ 关于 ══ -->
-        <v-tabs-window-item value="about">
+        <v-tabs-window-item value="about" :transition="false" :reverse-transition="false">
           <AboutSettings/>
         </v-tabs-window-item>
       </v-tabs-window>
@@ -260,6 +281,11 @@ async function testIpWhitelist() {
     flex: 1 1 0;
     min-height: 0;
     overflow-y: auto;
+    padding-bottom: 24px !important;
+}
+
+.settings-panel {
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 /* 标签栏、分隔线、保存条都是固定高度，一律不参与收缩 */

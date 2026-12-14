@@ -37,7 +37,13 @@ export const dark: ThemeDefinition = {
 export const defaults = {
     /* Materio 的输入框是 outlined + 12px 圆角，密度紧凑 */
     VTextField: {variant: 'outlined' as const, density: 'compact' as const, hideDetails: 'auto' as const, color: 'primary'},
-    VCombobox: {variant: 'outlined' as const, density: 'compact' as const, hideDetails: 'auto' as const, color: 'primary'},
+    VCombobox: {
+        variant: 'outlined' as const,
+        density: 'compact' as const,
+        hideDetails: 'auto' as const,
+        color: 'primary',
+        VChip: {color: 'primary', variant: 'tonal' as const},
+    },
     VFileInput: {variant: 'outlined' as const, density: 'compact' as const, hideDetails: 'auto' as const, color: 'primary'},
     VSelect: {variant: 'outlined' as const, density: 'compact' as const, hideDetails: 'auto' as const, color: 'primary'},
     VTextarea: {variant: 'outlined' as const, density: 'compact' as const, hideDetails: 'auto' as const, color: 'primary'},

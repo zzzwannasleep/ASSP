@@ -39,7 +39,7 @@ function sortBy(k: Key) {
 }
 
 const COLS = [
-  {key: 'title' as const, title: '名称', cls: ''},
+  {key: 'title' as const, title: '名称', cls: 'col-name'},
   {key: 'subgroup' as const, title: '字幕组', cls: 'col-sub'},
   {key: 'episodes' as const, title: '进度', cls: 'col-ep'},
   {key: 'enable' as const, title: '状态', cls: 'col-on'},
@@ -91,6 +91,18 @@ function pick(a: Ani) {
   cur.value = a.id || ''
   if (s.selectMode.value) s.on.toggle(a)
 }
+
+/* ── 多选表头全选 / 半选状态 ── */
+const selectableIds = computed(() => rows.value.map(a => a.id).filter((id): id is string => Boolean(id)))
+const allSelected = computed(() =>
+    selectableIds.value.length > 0 && selectableIds.value.every(id => s.ani.selected.has(id)))
+const someSelected = computed(() =>
+    selectableIds.value.some(id => s.ani.selected.has(id)) && !allSelected.value)
+
+function toggleAll() {
+  if (allSelected.value) s.ani.clearSelection()
+  else s.ani.selectAll()
+}
 </script>
 
 <template>
@@ -131,6 +143,18 @@ function pick(a: Ani) {
         <table>
           <thead>
           <tr>
+            <th v-if="s.selectMode.value" class="col-chk">
+              <div class="lv-th lv-th-chk">
+                <input
+                    :checked="allSelected"
+                    :indeterminate="someSelected"
+                    aria-label="全选"
+                    class="w98-chk"
+                    type="checkbox"
+                    @change="toggleAll"
+                />
+              </div>
+            </th>
             <th v-for="c in COLS" :key="c.key" :class="c.cls">
               <button class="lv-th" type="button" @click="sortBy(c.key)">
                 <span>{{ c.title }}</span>
@@ -144,10 +168,20 @@ function pick(a: Ani) {
           <tr v-for="a in rows" :key="a.id"
               :class="{on: (s.selectMode.value && !!a.id && s.ani.selected.has(a.id)) || (!s.selectMode.value && cur === a.id)}"
               @click="pick(a)" @contextmenu.prevent="openMenu($event, a)" @dblclick="s.on.edit(a)">
-            <td>
+            <td v-if="s.selectMode.value" class="col-chk">
+              <input
+                  :aria-label="`选择 ${a.title || ''}`"
+                  :checked="!!a.id && s.ani.selected.has(a.id)"
+                  class="w98-chk"
+                  type="checkbox"
+                  @change="s.on.toggle(a)"
+                  @click.stop
+              />
+            </td>
+            <td class="col-name">
               <div class="lv-name">
-                <v-icon :icon="a.enable ? 'mdi-television-classic' : 'mdi-television-off'" size="15"/>
-                <span class="lv-text">{{ a.title }}</span>
+                <v-icon :icon="a.enable ? 'mdi-television-classic' : 'mdi-television-off'" class="lv-ico" size="15"/>
+                <span :title="a.title" class="lv-text">{{ a.title }}</span>
               </div>
             </td>
             <td class="col-sub">
@@ -283,14 +317,76 @@ function pick(a: Ani) {
     align-items: center;
     gap: 6px;
     min-width: 0;
+    width: 100%;
+}
+
+.lv-ico {
+    flex-shrink: 0;
 }
 
 .lv-text {
     display: block;
     overflow: hidden;
-    max-width: 30ch;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.lv-name .lv-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.lv thead th.col-name {
+    min-width: 140px;
+}
+
+.lv tbody td.col-name {
+    width: 100%;
+    max-width: 0;
+}
+
+.col-chk {
+    width: 24px;
+    text-align: center;
+}
+
+.lv-th-chk {
+    justify-content: center;
+    padding: 0;
+}
+
+.w98-chk {
+    appearance: none;
+    -webkit-appearance: none;
+    display: inline-grid;
+    place-items: center;
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    vertical-align: middle;
+    background: #fff;
+    box-shadow: var(--w98-well);
+    cursor: pointer;
+}
+
+.w98-chk:checked::after {
+    content: '';
+    width: 7px;
+    height: 4px;
+    border-left: 2px solid var(--w98-ink);
+    border-bottom: 2px solid var(--w98-ink);
+    transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.w98-chk:indeterminate::after {
+    content: '';
+    width: 7px;
+    height: 2px;
+    background: var(--w98-ink);
+}
+
+.col-sub .lv-text {
+    max-width: 24ch;
 }
 
 .col-sub,
@@ -360,8 +456,13 @@ function pick(a: Ani) {
         width: 42px;
     }
 
-    .lv-text {
-        max-width: 46vw;
+    .col-chk {
+        width: 34px;
+    }
+
+    .w98-chk {
+        width: 16px;
+        height: 16px;
     }
 }
 

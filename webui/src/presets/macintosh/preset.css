@@ -96,3 +96,256 @@ html.mac-root {
     font-style: normal;
     font-display: block;
 }
+
+/*
+ * ── 1. 对话框标题栏：实心白底托住文字，横条纹绝不穿过标题 ──
+ *
+ * 主题皮肤把条纹铺在整个 .v-card-title 上、只给直接子元素垫白底，
+ * 导致裸文本标题（「添加订阅」「合集下载」「删除订阅」「清空日志」等）直接被条纹划穿。
+ * 改为整条标题栏铺纯白底：
+ *  · 带 .v-spacer 的标题栏把条纹画在 .v-spacer 上（左标题、中条纹、右关闭键）
+ *  · 不带 .v-spacer 的纯标题栏用 ::before / ::after 两侧补条纹（居中标题、两边条纹）
+ */
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title {
+    padding: 4px 8px !important;
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title > * {
+    background: var(--mac-paper);
+    padding-inline: 6px;
+}
+
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title > .v-btn--icon {
+    padding-inline: 0 !important;
+}
+
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title > .v-spacer {
+    height: 11px;
+    min-width: 12px;
+    margin-inline: 8px;
+    padding-inline: 0 !important;
+    background: var(--mac-stripe) !important;
+}
+
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title:not(:has(> .v-spacer)) {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title:not(:has(> .v-spacer))::before,
+html.mac-root.mac-root .v-dialog > .v-overlay__content > .v-card > .v-card-title:not(:has(> .v-spacer))::after {
+    content: '';
+    flex: 1 1 12px;
+    height: 11px;
+    background: var(--mac-stripe);
+}
+
+/*
+ * ── 2. 工具栏控件高度对齐 ──
+ *
+ * 全局 density: compact 会把 small 按钮压到 16px、默认按钮压到 24px，
+ * 而无标签的 compact 下拉框 / 输入框仍是 40px，摆在一行里高低悬殊。
+ * 桌面端统一收齐到 28px 基准；触屏与窄屏保留 touch.css 的 40px 热区下限。
+ */
+html.mac-root.mac-root .v-btn:not(.v-btn--icon):not(.v-tab).v-btn--density-compact.v-btn--size-small,
+html.mac-root.mac-root .v-btn:not(.v-btn--icon):not(.v-tab).v-btn--density-compact.v-btn--size-default {
+    height: auto;
+    min-height: 28px;
+    padding-block: 4px;
+}
+
+html.mac-root.mac-root .v-btn--icon.v-btn--density-compact.v-btn--size-default {
+    width: 28px;
+    height: 28px;
+}
+
+html.mac-root.mac-root .v-input--density-compact .v-field--no-label {
+    --v-input-control-height: 28px;
+    --v-field-padding-top: 0px;
+    --v-field-padding-bottom: 0px;
+    --v-field-input-padding-top: 4px;
+    --v-field-input-padding-bottom: 4px;
+}
+
+html.mac-root.mac-root .v-input--density-compact .v-field--no-label .v-field__input {
+    min-height: 28px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    align-items: center;
+}
+
+html.mac-root.mac-root .v-input--density-compact .v-field--no-label .v-field__prepend-inner,
+html.mac-root.mac-root .v-input--density-compact .v-field--no-label .v-field__append-inner,
+html.mac-root.mac-root .v-input--density-compact .v-field--no-label .v-field__clearable {
+    padding-top: 0;
+    align-items: center;
+}
+
+@media (max-width: 599.98px), (pointer: coarse) {
+    html.mac-root.mac-root .v-btn:not(.v-btn--icon):not(.v-tab).v-btn--density-compact.v-btn--size-small,
+    html.mac-root.mac-root .v-btn:not(.v-btn--icon):not(.v-tab).v-btn--density-compact.v-btn--size-default {
+        min-height: 40px;
+    }
+
+    html.mac-root.mac-root .v-btn--icon.v-btn--density-compact.v-btn--size-default {
+        width: 40px;
+        height: 40px;
+    }
+}
+
+/*
+ * ── 3. 预览筛选 / 激活态按钮：经典 Macintosh 黑底白字反白 ──
+ */
+html.mac-root.mac-root .v-btn:not(.v-tab).v-btn--variant-tonal.text-primary,
+html.mac-root.mac-root .v-btn:not(.v-tab).v-btn--active {
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+/*
+ * ── 4. 禁用按钮：取消透明叠降，保持清晰可读的黑白灰层次 ──
+ */
+html.mac-root.mac-root .v-btn.v-btn--disabled {
+    opacity: 1 !important;
+    background: var(--mac-face-2) !important;
+    color: #555555 !important;
+    box-shadow: none !important;
+    border: 1px dashed #666666 !important;
+}
+
+html.mac-root.mac-root .v-btn.v-btn--disabled .v-btn__content,
+html.mac-root.mac-root .v-btn.v-btn--disabled .v-btn__prepend,
+html.mac-root.mac-root .v-btn.v-btn--disabled .v-btn__append,
+html.mac-root.mac-root .v-btn.v-btn--disabled .v-icon {
+    opacity: 1 !important;
+    color: #555555 !important;
+}
+
+/*
+ * ── 5. 纯黑白 1px 实线方角一致性 ──
+ */
+/* 徽章 / 标签（v-chip）：方角、1px 黑边、无彩色底纱；选中或主状态整块反白 */
+html.mac-root.mac-root .v-chip {
+    border-radius: 0 !important;
+    border: none !important;
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-chip .v-chip__underlay,
+html.mac-root.mac-root .v-chip .v-chip__overlay {
+    display: none !important;
+}
+
+html.mac-root.mac-root .v-chip.v-chip--variant-tonal.text-primary,
+html.mac-root.mac-root .v-chip.v-chip--variant-flat {
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-chip .v-icon {
+    color: inherit !important;
+}
+
+/* 提示条（v-alert）：方角、白底、1px 黑边、纯黑图标与文字 */
+html.mac-root.mac-root .v-alert {
+    border-radius: 0 !important;
+    border: none !important;
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-alert .v-alert__underlay {
+    display: none !important;
+}
+
+html.mac-root.mac-root .v-alert .v-icon {
+    color: var(--mac-ink) !important;
+}
+
+/* 添加订阅「浏览番剧列表」入口按钮：方角白纸黑边硬投影，悬停/按下反白 */
+html.mac-root.mac-root .v-dialog button.browse {
+    border-radius: 0 !important;
+    border: 1px solid var(--mac-ink) !important;
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+html.mac-root.mac-root .v-dialog button.browse:hover,
+html.mac-root.mac-root .v-dialog button.browse:active {
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+    transform: none !important;
+}
+
+html.mac-root.mac-root .v-dialog button.browse .browse-text em {
+    color: #444444 !important;
+}
+
+html.mac-root.mac-root .v-dialog button.browse:hover .browse-text em,
+html.mac-root.mac-root .v-dialog button.browse:active .browse-text em {
+    color: var(--mac-face) !important;
+}
+
+/* 爱发电卡片与徽章：去掉紫色渐变和圆角，改为 1px 黑边方角黑白反差 */
+html.mac-root.mac-root .afdian {
+    border-radius: 0 !important;
+    border: 1px solid var(--mac-ink) !important;
+    background: var(--mac-paper) !important;
+    box-shadow: none !important;
+}
+
+html.mac-root.mac-root a.afdian-badge {
+    border-radius: 0 !important;
+    border: 1px solid var(--mac-ink) !important;
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+html.mac-root.mac-root a.afdian-badge:hover,
+html.mac-root.mac-root a.afdian-badge:active {
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, .5) !important;
+    transform: none !important;
+}
+
+/* 破坏性 / 错误按钮（清空、停止服务、行删除 × 等）：统一为 1px 黑边方角黑白 */
+html.mac-root.mac-root .v-btn.bg-error,
+html.mac-root.mac-root .v-btn.text-error {
+    border-radius: 0 !important;
+    background: var(--mac-paper) !important;
+    color: var(--mac-ink) !important;
+    box-shadow: 0 0 0 1px var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-btn.bg-error:active,
+html.mac-root.mac-root .v-btn.text-error:active {
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+}
+
+html.mac-root.mac-root .v-list-item.text-error {
+    color: var(--mac-ink) !important;
+}
+
+html.mac-root.mac-root .v-list-item.text-error:hover,
+html.mac-root.mac-root .v-list-item.text-error.v-list-item--active {
+    background: var(--mac-ink) !important;
+    color: var(--mac-paper) !important;
+}

@@ -53,6 +53,17 @@
     box-shadow: 0 0 0 2px rgba(var(--v-theme-primary), .5);
 }
 
+/* 输入框自带 .v-field--focused 的 DSM 蓝描边，压掉内层原生黑框和重复蓝晕 */
+.v-field input:focus,
+.v-field input:focus-visible,
+.v-field textarea:focus,
+.v-field textarea:focus-visible,
+.v-field__input:focus,
+.v-field__input:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
 /*
  * 关掉页面本身的滚动条。
  *
@@ -65,6 +76,35 @@
  */
 html.dsm-root {
     overflow-y: hidden;
+}
+
+/*
+ * 登录页：DSM 壁纸是深蓝渐变，底部链接的默认深灰字读不出来；
+ * 同时 .fill-height 的 height: 100% 叠上页脚高度会在桌面端多出一段无意义的纵向滚动条。
+ */
+html:has(.login-bg) {
+    overflow-y: auto;
+}
+
+.login-bg {
+    min-height: 100dvh;
+}
+
+.login-bg > .v-container.fill-height {
+    flex: 1 1 auto;
+    height: auto;
+}
+
+.login-bg a.touch-link,
+.login-bg a.touch-link.text-medium-emphasis {
+    color: rgba(255, 255, 255, .88) !important;
+    text-decoration: none;
+}
+
+.login-bg a.touch-link:hover,
+.login-bg a.touch-link.text-medium-emphasis:hover {
+    color: #fff !important;
+    text-decoration: underline;
 }
 
 /*

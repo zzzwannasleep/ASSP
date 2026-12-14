@@ -82,12 +82,12 @@ html.w98-root {
  * 类名写两遍把权重顶到 (0,3,0)：App.vue 那条带 scoped 属性，是 (0,2,0)，
  * 打平就要赌两张样式表谁在后面 —— 而外壳的 CSS 在异步分块里，顺序是构建器说了算。
  */
-.v-application .demo-badge.demo-badge {
+html.w98-root .v-application .demo-badge.demo-badge {
     bottom: calc(66px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (max-width: 599.98px), (pointer: coarse) {
-    .v-application .demo-badge.demo-badge {
+    html.w98-root .v-application .demo-badge.demo-badge {
         bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     }
 }
@@ -118,4 +118,207 @@ html.w98-root {
     font-weight: 400;
     font-style: normal;
     font-display: block;
+}
+
+/*
+ * ── 工具栏紧凑输入 / 下拉高度对齐 ──
+ * Vuetify compact filled 默认 min-height: 40px，摆在 28px 的 Win98 斜角按钮旁边会高出一截。
+ * 只压无浮动标签的工具栏控件，不动带浮动标签的设置/表单输入框。
+ */
+.w98-toolbar .v-input--density-compact,
+.logs-page .v-input--density-compact,
+.plugin-settings .plugin-search.v-input--density-compact {
+    --v-input-control-height: 28px;
+    --v-input-padding-top: 0px;
+}
+
+.w98-toolbar .v-input--density-compact .v-field,
+.logs-page .v-input--density-compact .v-field,
+.plugin-settings .plugin-search.v-input--density-compact .v-field {
+    --v-field-padding-top: 2px;
+    --v-field-padding-bottom: 2px;
+    --v-field-input-padding-top: 2px;
+    --v-field-input-padding-bottom: 2px;
+    font-size: 12px;
+}
+
+.w98-toolbar .v-input--density-compact .v-field__input,
+.logs-page .v-input--density-compact .v-field__input,
+.plugin-settings .plugin-search.v-input--density-compact .v-field__input {
+    min-height: 28px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    align-items: center;
+}
+
+.w98-toolbar .v-input--density-compact .v-field__append-inner,
+.w98-toolbar .v-input--density-compact .v-field__prepend-inner,
+.w98-toolbar .v-input--density-compact .v-field__clearable,
+.logs-page .v-input--density-compact .v-field__append-inner,
+.logs-page .v-input--density-compact .v-field__prepend-inner,
+.logs-page .v-input--density-compact .v-field__clearable,
+.plugin-settings .plugin-search.v-input--density-compact .v-field__append-inner,
+.plugin-settings .plugin-search.v-input--density-compact .v-field__prepend-inner,
+.plugin-settings .plugin-search.v-input--density-compact .v-field__clearable {
+    padding-top: 0;
+    align-items: center;
+}
+
+.w98-toolbar .v-input--density-compact .v-select__selection-text,
+.logs-page .v-input--density-compact .v-select__selection-text {
+    line-height: 1.2;
+}
+
+@media (max-width: 599.98px), (pointer: coarse) {
+    .w98-toolbar .v-input--density-compact,
+    .logs-page .v-input--density-compact,
+    .plugin-settings .plugin-search.v-input--density-compact {
+        --v-input-control-height: 40px;
+    }
+
+    .w98-toolbar .v-input--density-compact .v-field__input,
+    .logs-page .v-input--density-compact .v-field__input,
+    .plugin-settings .plugin-search.v-input--density-compact .v-field__input {
+        min-height: 40px;
+    }
+}
+
+/*
+ * ── 下拉菜单：直角 + 3D 凸起边框 ──
+ * Vuetify 的 .v-menu > .v-overlay__content 自带 4px 圆角和现代投影，
+ * 权重比主题里的 .v-overlay__content > .v-list 高，这里统一压成 Win98 菜单框。
+ */
+.v-menu > .v-overlay__content {
+    border-radius: 0 !important;
+    box-shadow: var(--w98-out) !important;
+    background: var(--w98-face);
+}
+
+.v-menu > .v-overlay__content > .v-card,
+.v-menu > .v-overlay__content > .v-sheet,
+.v-menu > .v-overlay__content > .v-list {
+    border-radius: 0 !important;
+    box-shadow: var(--w98-out) !important;
+    background: var(--w98-face) !important;
+    padding: 2px;
+}
+
+/*
+ * ── 爱发电面板与通知条（AfdianSettings / v-alert）──
+ * 把紫色圆角渐变徽章和半透明薰衣草提示框统一翻回 Win98 直角灰面立体面板。
+ */
+.v-application .afdian.afdian {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--w98-face) !important;
+    box-shadow: var(--w98-win) !important;
+}
+
+.v-application .afdian-badge.afdian-badge {
+    border-radius: 0 !important;
+    background: var(--w98-face) !important;
+    color: var(--w98-ink) !important;
+    box-shadow: var(--w98-out) !important;
+    outline: 1px solid var(--w98-dark);
+    outline-offset: -3px;
+    transition: none !important;
+}
+
+.v-application .afdian-badge.afdian-badge .v-icon {
+    color: var(--w98-title-a);
+}
+
+.v-application .afdian-badge.afdian-badge:hover {
+    transform: none !important;
+    box-shadow: var(--w98-out) !important;
+}
+
+.v-application .afdian-badge.afdian-badge:active {
+    transform: none !important;
+    box-shadow: var(--w98-in) !important;
+}
+
+.v-application .v-alert {
+    border-radius: 0 !important;
+    background: var(--w98-face) !important;
+    color: var(--w98-ink) !important;
+    box-shadow: var(--w98-win) !important;
+}
+
+.v-application .v-alert .v-alert__underlay {
+    display: none !important;
+}
+
+.v-application .v-alert.text-info .v-alert__prepend {
+    color: #000080 !important;
+}
+
+.v-application .v-alert.text-success .v-alert__prepend {
+    color: #008000 !important;
+}
+
+.v-application .v-alert.text-warning .v-alert__prepend {
+    color: #808000 !important;
+}
+
+.v-application .v-alert.text-error .v-alert__prepend {
+    color: #800000 !important;
+}
+
+/*
+ * ── 标签 / 状态徽章（v-chip）与登录页 RSS 图标 ──
+ * 静态信息用下沉状态格，可点击切换用凸起/按下斜角按钮；全部直角无半透明底色。
+ */
+.v-application .v-chip {
+    border-radius: 0 !important;
+    border: 0 !important;
+    background: var(--w98-face) !important;
+    color: var(--w98-ink) !important;
+    box-shadow: inset -1px -1px var(--w98-hi), inset 1px 1px var(--w98-shade) !important;
+}
+
+.v-application .v-chip .v-chip__underlay,
+.v-application .v-chip .v-chip__overlay {
+    display: none !important;
+}
+
+.v-application .v-chip.text-primary,
+.v-application .v-chip.text-info {
+    color: #000080 !important;
+}
+
+.v-application .v-chip.text-success {
+    color: #006600 !important;
+}
+
+.v-application .v-chip.text-warning {
+    color: #6b5200 !important;
+}
+
+.v-application .v-chip.text-error {
+    color: #800000 !important;
+}
+
+.v-application .v-chip.text-secondary {
+    color: #333333 !important;
+}
+
+.v-application .v-chip.v-chip--link {
+    box-shadow: var(--w98-out) !important;
+}
+
+.v-application .v-chip.v-chip--link:active {
+    box-shadow: var(--w98-in) !important;
+}
+
+.v-application .v-chip.v-chip--link.bg-primary,
+.v-application .v-chip.v-chip--link.text-primary {
+    background: var(--w98-title-a) !important;
+    color: #ffffff !important;
+    box-shadow: var(--w98-in) !important;
+}
+
+.v-application .login-card .v-avatar {
+    border-radius: 0 !important;
+    box-shadow: var(--w98-out) !important;
 }

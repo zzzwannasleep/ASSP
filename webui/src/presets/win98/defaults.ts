@@ -1,4 +1,5 @@
 import type {ThemeDefinition} from 'vuetify'
+import './preset.css'
 
 /**
  * Win98 的控件默认值：一律方角、紧凑、不带阴影。
@@ -47,6 +48,7 @@ export const defaults = {
     VNumberInput: {variant: 'filled' as const, density: 'compact' as const, hideDetails: 'auto' as const},
     VBtn: {variant: 'flat' as const, rounded: '0'},
     VCard: {rounded: '0', flat: true},
+    VAvatar: {rounded: '0'},
     VChip: {rounded: '0', size: 'small' as const},
     VList: {density: 'compact' as const},
     VDialog: {transition: false},

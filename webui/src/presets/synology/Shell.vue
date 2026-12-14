@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {useDisplay} from 'vuetify'
 import {useShell} from '@/composables/useShell'
@@ -45,6 +45,15 @@ onBeforeUnmount(() => {
 })
 
 const caption = computed(() => s.title.value)
+const contentEl = ref<HTMLElement | null>(null)
+
+/* .dsm-content 是所有路由共用的内层滚动容器，切路由时归零，避免新页一打开顶部工具栏被裁掉 */
+watch(() => s.route.fullPath, () => {
+  if (contentEl.value) contentEl.value.scrollTop = 0
+  void nextTick(() => {
+    if (contentEl.value) contentEl.value.scrollTop = 0
+  })
+})
 
 function go(to: string) {
   minimized.value = false
@@ -136,7 +145,7 @@ function go(to: string) {
           </div>
         </div>
 
-        <div class="dsm-content">
+        <div ref="contentEl" class="dsm-content">
           <!-- 窄屏的搜索框落到内容顶上：标题栏塞不下一个能用的输入框 -->
           <div v-if="s.showSearch.value && mobile" class="pa-3 pb-0">
             <v-text-field v-model="s.ani.keyword" clearable density="compact" hide-details

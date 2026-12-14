@@ -1,4 +1,5 @@
 import type {ThemeDefinition} from 'vuetify'
+import './preset.css'
 
 /**
  * 壁纸打底的界面，所有面板都得半透明 —— 不透的话壁纸只剩四条边，白铺了。

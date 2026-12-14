@@ -389,7 +389,7 @@ async function fillDownloadPath() {
       <v-card-text :style="mobile ? undefined : `min-height: ${embedded ? 320 : 440}px`">
         <v-tabs-window v-model="tab">
           <!-- ══ 基本 ══ -->
-          <v-tabs-window-item value="basic">
+          <v-tabs-window-item value="basic" :transition="false" :reverse-transition="false">
             <v-row>
               <v-col cols="12">
                 <v-text-field v-model="form.title" label="标题">
@@ -507,7 +507,7 @@ async function fillDownloadPath() {
           </v-tabs-window-item>
 
           <!-- ══ 备用 RSS ══ -->
-          <v-tabs-window-item value="standby">
+          <v-tabs-window-item value="standby" :transition="false" :reverse-transition="false">
             <!-- 主源抽了或字幕组咕了才会走到备用源，全局开关关着的话这一栏配了也不生效 -->
             <v-alert v-if="config.loaded && !config.config.standbyRss" class="mb-3" density="compact"
                      icon="mdi-alert-outline" type="warning" variant="tonal">
@@ -546,7 +546,7 @@ async function fillDownloadPath() {
           </v-tabs-window-item>
 
           <!-- ══ 自定义 ══ -->
-          <v-tabs-window-item value="custom">
+          <v-tabs-window-item value="custom" :transition="false" :reverse-transition="false">
             <v-expansion-panels multiple variant="accordion">
               <v-expansion-panel title="自定义集数规则">
                 <template #text>
@@ -623,7 +623,7 @@ async function fillDownloadPath() {
           </v-tabs-window-item>
 
           <!-- ══ 其它 ══ -->
-          <v-tabs-window-item value="other">
+          <v-tabs-window-item value="other" :transition="false" :reverse-transition="false">
             <v-list class="py-0" density="comfortable">
               <v-list-item title="遗漏检测" subtitle="补齐历史缺集">
                 <template #append>
@@ -783,6 +783,8 @@ async function fillDownloadPath() {
 .tmdb-link {
     display: inline-flex;
     align-items: center;
+    margin-left: 8px;
+    flex-shrink: 0;
     color: rgb(var(--v-theme-primary));
 }
 

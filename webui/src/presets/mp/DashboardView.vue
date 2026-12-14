@@ -12,7 +12,7 @@ import AniSkeleton from '@/components/ani/AniSkeleton.vue'
  * 卡片左边缘一条 2px 的主色竖线（原版 .app-card-colorful::before），整张卡不投影 ——
  * 层级靠那条竖线和一层极淡的斜向渐变，不靠阴影。
  *
- * 「今天更新」用横向轨道而不是网格：MP 的首页就是一条条横着滑的媒体行。
+ * 「今天更新」用响应式网格排布，避免横向滚动条与右边缘裁切。
  */
 const d = useDashboard()
 const router = useRouter()
@@ -47,14 +47,14 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
       <v-btn :loading="d.ani.loading" size="small" variant="text" @click="d.ani.refreshAll()">刷新</v-btn>
     </div>
 
-    <div class="track mb-6">
+    <div v-if="d.firstLoad.value || d.today.value.length" class="track mb-6">
       <template v-if="d.firstLoad.value">
         <div v-for="i in 6" :key="i" class="track-item">
           <div class="sk" style="aspect-ratio: .667; width: 100%; border-radius: 12px"/>
         </div>
       </template>
 
-      <template v-else-if="d.today.value.length">
+      <template v-else>
         <v-card v-for="(a, i) in d.today.value" :key="a.id" :style="{'--i': i}" class="track-item ani-in"
                 rounded="lg" @click="router.push('/subscriptions')">
           <v-img :src="cover(a.cover)" aspect-ratio="0.667" cover>
@@ -70,9 +70,9 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
           </v-img>
         </v-card>
       </template>
-
-      <v-empty-state v-else class="w-100" icon="mdi-sleep" text="今天没有番要更新" title="今天休息"/>
     </div>
+
+    <v-empty-state v-else class="mb-6" icon="mdi-sleep" text="今天没有番要更新" title="今天休息"/>
 
     <div class="two-col">
       <v-card rounded="lg">
@@ -178,17 +178,20 @@ const cover = (c?: string) => (c ? toApiFile(c) : '')
 }
 
 .track {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
     gap: 16px;
-    overflow-x: auto;
-    padding-bottom: 8px;
-    scroll-snap-type: x proximity;
-    scrollbar-width: thin;
+}
+
+@media (max-width: 480px) {
+    .track {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
 }
 
 .track-item {
-    flex: 0 0 clamp(132px, 34vw, 168px);
-    scroll-snap-align: start;
+    min-width: 0;
     overflow: hidden;
 }
 

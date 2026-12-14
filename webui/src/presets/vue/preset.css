@@ -22,6 +22,94 @@
     box-shadow: var(--ani-shadow, none) !important;
 }
 
+/* ── 左侧导航栏：平铺全高、零圆角、零阴影、右侧 1px 细线 ── */
+html[data-ani-theme] .v-navigation-drawer.doc-drawer,
+.v-navigation-drawer.doc-drawer {
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    border-inline-end: 1px solid rgba(128, 128, 128, .22) !important;
+}
+
+/* ── 侧栏导航当前项：Vue 绿文字 + 淡绿 8px 胶囊底，去掉 Vuetify 灰蒙层与重描边 ── */
+.v-navigation-drawer.doc-drawer .doc-item {
+    border-radius: 8px !important;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item.v-list-item--active {
+    color: rgb(var(--v-theme-primary)) !important;
+    background: rgba(var(--v-theme-primary), 0.08) !important;
+    font-weight: 600;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item.v-list-item--active:hover {
+    background: rgba(var(--v-theme-primary), 0.12) !important;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item.v-list-item--active > .v-list-item__overlay {
+    opacity: 0 !important;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item.v-list-item--active .v-icon {
+    opacity: 1;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item:focus:not(:focus-visible) {
+    outline: none !important;
+}
+
+.v-navigation-drawer.doc-drawer .doc-item:focus-visible {
+    outline: 1px solid rgba(var(--v-theme-primary), 0.65) !important;
+    outline-offset: -1px;
+}
+
+/* ── 输入框 / 筛选下拉框与按钮焦点：统一收敛为 1px 主色细线，去掉 2px 重框 ── */
+.v-field--variant-outlined .v-field__outline {
+    --v-field-border-width: 1px;
+    --v-field-border-opacity: 0.24;
+}
+
+.v-field--variant-outlined:hover .v-field__outline {
+    --v-field-border-opacity: 0.42;
+}
+
+.v-field--variant-outlined.v-field--focused .v-field__outline,
+.v-select--active-menu .v-field--variant-outlined .v-field__outline {
+    --v-field-border-width: 1px !important;
+    --v-field-border-opacity: 0.85 !important;
+    color: rgb(var(--v-theme-primary));
+}
+
+.v-field--variant-outlined.v-field--focused,
+.v-select--active-menu .v-field--variant-outlined {
+    box-shadow: none;
+}
+
+.v-btn:focus-visible {
+    outline: 1px solid rgba(var(--v-theme-primary), 0.75) !important;
+    outline-offset: 1px;
+}
+
+.v-btn--variant-text[aria-expanded="true"],
+.v-btn--icon[aria-expanded="true"] {
+    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-primary), 0.08);
+    box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary), 0.35);
+}
+
+.v-btn--variant-text[aria-expanded="true"] > .v-btn__overlay,
+.v-btn--icon[aria-expanded="true"] > .v-btn__overlay {
+    opacity: 0;
+}
+
+.v-btn--variant-outlined {
+    border-color: rgba(128, 128, 128, 0.28);
+}
+
+.v-btn--variant-outlined:hover,
+.v-btn--variant-outlined:focus-visible {
+    border-color: rgba(var(--v-theme-primary), 0.75);
+}
+
 /*
  * ── Inter：这一款的字，真的带上 ──
  *

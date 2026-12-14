@@ -2,7 +2,6 @@
 import {computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import {useShell} from '@/composables/useShell'
-import SidebarBrand from '@/components/common/SidebarBrand.vue'
 import './preset.css'
 
 /**
@@ -50,16 +49,23 @@ const collapsed = computed(() => s.prefs.sidebarCollapsed && !mobile.value)
     <v-btn icon="mdi-logout" title="退出登录" variant="text" @click="s.logout"/>
   </v-app-bar>
 
-  <v-navigation-drawer v-model="drawer" :permanent="!mobile" :rail="collapsed" :temporary="mobile"
-                       rail-width="72" width="240">
-    <div class="px-2 pt-2">
-      <SidebarBrand v-if="!mobile"/>
-    </div>
-
-    <div v-if="!collapsed" class="px-4 pt-2 pb-1">
-      <div class="text-caption text-medium-emphasis">
+  <v-navigation-drawer v-model="drawer" :elevation="0" :permanent="!mobile" :rail="collapsed" :temporary="mobile"
+                       class="doc-drawer" rail-width="72" width="240">
+    <div :class="['doc-drawer-head', {collapsed}]">
+      <div v-if="!collapsed" class="text-caption text-medium-emphasis">
         {{ s.ani.enabledCount }} / {{ s.ani.total }} 启用
       </div>
+      <v-btn
+          v-if="!mobile"
+          :aria-expanded="!s.prefs.sidebarCollapsed"
+          :icon="collapsed ? 'mdi-chevron-right' : 'mdi-chevron-left'"
+          :title="collapsed ? '展开侧栏' : '收起侧栏'"
+          class="doc-collapse-btn"
+          density="comfortable"
+          size="small"
+          variant="text"
+          @click="s.prefs.sidebarCollapsed = !s.prefs.sidebarCollapsed"
+      />
     </div>
 
     <template v-for="g in groups" :key="g">
@@ -131,6 +137,19 @@ const collapsed = computed(() => s.prefs.sidebarCollapsed && !mobile.value)
     max-width: 380px;
 }
 
+.doc-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 8px 10px 4px 20px;
+}
+
+.doc-drawer-head.collapsed {
+    justify-content: center;
+    padding: 8px 0 4px;
+}
+
 .group-title {
     padding: 12px 20px 4px;
     font-size: .75rem;
@@ -139,14 +158,10 @@ const collapsed = computed(() => s.prefs.sidebarCollapsed && !mobile.value)
     opacity: .72;
 }
 
-/* 文档式导航：不用药丸，用左侧一道竖线标当前项 */
+/* 文档式导航：柔和的 8px 圆角胶囊，当前态样式在 preset.css 中压过主题基线 */
 .doc-item {
-    border-radius: 0 !important;
-    border-left: 2px solid transparent;
-}
-
-.doc-item.v-list-item--active {
-    border-left-color: rgb(var(--v-theme-primary));
+    border-radius: 8px !important;
+    transition: background-color var(--m-dur) var(--m-ease), color var(--m-dur) var(--m-ease);
 }
 
 .doc-content {
