@@ -7,6 +7,7 @@ import {useUiStore} from '@/stores/ui'
 const auth = useAuthStore()
 const ui = useUiStore()
 const router = useRouter()
+const logoUrl = `${import.meta.env.BASE_URL}icon-192.png`
 
 const username = ref('')
 const password = ref('')
@@ -44,9 +45,9 @@ async function submit() {
     <v-container class="fill-height d-flex align-center justify-center">
       <v-card class="pa-6 login-card" elevation="8" max-width="400" width="100%">
         <div class="text-center mb-6">
-          <v-avatar color="primary" size="64" class="mb-3">
-            <v-icon size="36">mdi-rss</v-icon>
-          </v-avatar>
+          <div class="login-logo mx-auto mb-3">
+            <img :src="logoUrl" alt="ANI-RSS" class="login-logo-img" height="56" width="56"/>
+          </div>
           <h1 class="text-h5 font-weight-medium">ANI-RSS</h1>
         </div>
 
@@ -95,5 +96,22 @@ async function submit() {
 /* 移动端小屏时卡片别贴边 */
 .login-card {
     margin: 0 8px;
+}
+
+.login-logo {
+    width: 68px;
+    height: 68px;
+    border-radius: var(--ani-radius, 14px);
+    display: grid;
+    place-items: center;
+    background: rgba(var(--v-theme-surface-variant), 0.55);
+    border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+}
+
+.login-logo-img {
+    width: 56px;
+    height: 56px;
+    object-fit: contain;
+    display: block;
 }
 </style>

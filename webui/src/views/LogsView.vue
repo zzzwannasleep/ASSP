@@ -84,7 +84,7 @@ function levelColor(l?: string) {
   <div class="pa-4 d-flex flex-column logs-page">
     <div class="d-flex align-center flex-wrap ga-2 mb-3">
       <v-text-field v-model="logs.keyword" class="flex-grow-1 log-search" clearable density="compact" hide-details
-                    placeholder="过滤日志内容" prepend-inner-icon="mdi-magnify" style="max-width: 320px"/>
+                    placeholder="过滤日志内容" prepend-inner-icon="mdi-magnify" style="min-width: 176px; max-width: 320px"/>
       <!-- 级别和类名都能多选：查一次问题通常要「WARN + ERROR」一起看，
            或者只盯住某个类。单选筛不出这两种最常用的组合。 -->
       <v-select v-model="logs.level" :items="logs.levels" chips closable-chips density="compact" hide-details
@@ -113,12 +113,14 @@ function levelColor(l?: string) {
 
     <v-card class="flex-grow-1 overflow-hidden" variant="flat">
       <div ref="box" class="log-box" @scroll="onScroll">
-        <div v-for="(l, i) in logs.filtered" :key="i" class="log-line">
+        <div v-for="(l, i) in logs.filtered" :key="i"
+             :class="`log-line--${(l.level || 'info').toLowerCase()}`" class="log-line">
           <!-- 时间自己占一列。3.2.28 以前它藏在 message 里跟着正文一起显示，
                新版本拆出来成了 ts —— 不单独摆一列的话，升级完时间就整个没了。
                认不出时间的行留空，那一列宽度是定的，正文左边缘不会跟着错位。 -->
           <span class="log-time flex-shrink-0" :title="logTimeFull(l.ts)">{{ logTime(l.ts) }}</span>
-          <v-chip :color="levelColor(l.level)" class="mr-2 flex-shrink-0" label size="x-small" variant="tonal">
+          <v-chip :color="levelColor(l.level)" class="log-level-chip mr-2 flex-shrink-0" label size="x-small"
+                  variant="tonal">
             {{ l.level }}
           </v-chip>
           <span v-if="l.loggerName" class="log-logger flex-shrink-0" :title="l.loggerName">
@@ -203,7 +205,31 @@ function levelColor(l?: string) {
 .log-line {
     display: flex;
     align-items: flex-start;
-    padding: 1px 0;
+    padding: 3px 6px;
+    border-radius: 6px;
+    border-left: 3px solid transparent;
+    transition: background-color .14s ease;
+}
+
+.log-line:hover {
+    background: rgba(var(--v-theme-on-surface), .05);
+}
+
+.log-line--info {
+    border-left-color: rgba(var(--v-theme-info), .45);
+}
+
+.log-line--warn {
+    border-left-color: rgb(var(--v-theme-warning));
+}
+
+.log-line--error {
+    border-left-color: rgb(var(--v-theme-error));
+}
+
+.log-level-chip {
+    min-width: 52px;
+    justify-content: center;
 }
 
 /* 时间和类名一个待遇：压暗当次要信息，定宽（HH:mm:ss 正好 8ch）让各行对齐。

@@ -102,44 +102,36 @@ export const THEMES: ThemeDef[] = [
     {
         id: 'acg',
         name: '二次元',
-        desc: '随机壁纸，玻璃药丸，卡片浮起，每次刷新换图',
+        desc: '随机壁纸，通透圆角玻璃，卡片浮起，每次刷新换图',
         /*
-         * 两个方向都成立，但「怎么让字站得住」这件事两边的做法不一样。
-         *
-         * 深色：一层压暗层把整张壁纸按下去，白字压在上面。
-         * 浅色：遮挡主要交给卡片 —— 卡片加厚到 .96，正文就串不到壁纸的颜色；
-         *   直接落在图上的那几个标题（总览的「今天」「下载中」、订阅页的星期）
-         *   自己带一圈白光晕，见 presets/acg/preset.css。
-         *   背景上只铺一层**薄**白纱 + 轻模糊，浓淡由页面设置里的滑块定。
-         *   原来这层是一点都不铺的（白纱铺到 .6 以上壁纸只剩个影子），但一点不铺
-         *   卡片又跟图搅在一起、找不出来（ani-rss-themes#3）。默认 .3 + 6px 是两头的折中，
-         *   拉到 0 就回到原图。
-         *
-         * 细边两边也要翻：深色是白线，浅色要翻成深线。
-         * 都在下面的 css 里按 data-ani-mode 分开给。
+         * 深浅两套都走「统一半透明材质 + 柔和壁纸底景」：
+         *  - 外壳（侧栏、顶栏、底栏）与卡片/面板共用同一档透明度（深色 .66、浅色 .74），
+         *    避免「不透明外壳配毛玻璃卡片」的割裂感。
+         *  - 深色压暗层取 .44 → .62 的平衡梯度，壁纸柔和透出且正文保持高可读。
+         *  - 浅色背景薄纱由页面设置滑块（--ani-wp-veil）按需控制。
          */
         base: 'auto', remote: true, wallpaper: true,
         light: {
-            background: '#e9eefb', surface: '#ffffff', 'surface-variant': '#dde5f6',
-            primary: '#2657bf', success: '#2f6849', warning: '#795714', error: '#b12424', info: '#525e77',
+            background: '#eef2ff', surface: '#ffffff', 'surface-variant': '#e5ecfa',
+            primary: '#4668e6', secondary: '#5b6789', success: '#1e8e5a', warning: '#b86e00', error: '#d63348', info: '#2b7de9',
         },
         dark: {
-            background: '#0f1420', surface: '#18202e', 'surface-variant': '#232c3d',
-            primary: '#7fa9ff', success: '#66c894', warning: '#e8b955', error: '#ef8181', info: '#9aa8bf',
+            background: '#0b101c', surface: '#131b2c', 'surface-variant': '#1d2840',
+            primary: '#7ea6ff', secondary: '#9aaad0', success: '#4fd196', warning: '#f2be5c', error: '#ff7a85', info: '#6cb6ff',
             /* 深色下这几个色本身是亮的，字要暗但不用纯黑 —— 见本文件开头「on-*」那段 */
-            'on-success': '#123523', 'on-warning': '#402e07',
+            'on-primary': '#0c1c45', 'on-success': '#0c3522', 'on-warning': '#422c04', 'on-info': '#082545',
         },
         vars: {
-            font: `"HarmonyOS Sans SC", ${CN}, sans-serif`,
-            radius: '14px', radiusPill: '999px', radiusInput: '10px',
-            panelBlur: '18px', surfaceAlpha: '.7',
+            font: `"HarmonyOS Sans SC", "MiSans", ${CN}, sans-serif`,
+            radius: '14px', radiusPill: '10px', radiusInput: '10px',
+            panelBlur: '10px', surfaceAlpha: '.66',
         },
         css: `
 /* 壁纸：横竖屏各取一个源，竖屏用竖版图，免得整张被裁掉 */
 :root {
     --ani-bg-image: url("${ACG_PC}");
-    /* 压暗层要够重：壁纸是随机的，遇到亮色图时正文和小标题会整段读不出来 */
-    --ani-bg-scrim: linear-gradient(rgba(8,12,22,.58), rgba(8,12,22,.76));
+    /* 平衡压暗层：壁纸柔和透出，同时确保侧栏、顶栏与正文卡片层次一致 */
+    --ani-bg-scrim: linear-gradient(rgba(8,12,24,.44), rgba(8,12,24,.62));
 }
 @media (orientation: portrait) {
     :root { --ani-bg-image: url("${ACG_MP}"); }
@@ -147,49 +139,29 @@ export const THEMES: ThemeDef[] = [
 
 /*
  * 背景模糊：页面设置里的滑块（--ani-wp-*，由 useThemeManager 写到 <html> 上）。
- * 模糊会把图的边缘往里吃掉一圈，四边露出底色；不用 scale 放大去盖 ——
- * 放大多少得看屏幕多宽，手机上 20px 要放 1.1 倍、宽屏 1.02 就够 ——
- * 直接把这层往外撑出两倍模糊半径，任何宽度都刚好盖住。
+ * 直接把这层往外撑出两倍模糊半径，不做无条件 scale，减少合成层开销。
  */
 :root { --ani-bg-filter: var(--ani-wp-filter, none); }
-body::before { inset: calc(var(--ani-wp-blur, 0px) * -2); }
-.v-card { border: 1px solid rgba(255,255,255,.34); }
-/*
- * 这里原来是「.v-btn:hover { box-shadow: 0 0 16px rgba(127,169,255,.5) }」——
- * 一圈蓝色外发光。删掉了：按钮本身不发亮，光却从边缘往外洇，看着不是「这块能点」，
- * 是「这块脏了」。而且它落在**每一颗**按钮上，一屏十几处同时洇，比不做还差。
- * 悬停反馈交给 Vuetify 自己那层状态色就够，那层贴着按钮的形状，不外溢。
- */
-.v-btn:hover { border-color: rgba(255,255,255,.5); }
+body::before {
+    inset: calc(var(--ani-wp-blur, 0px) * -2);
+    will-change: transform;
+    contain: strict;
+}
+.v-card { border: 1px solid rgba(255,255,255,.11); }
+.v-btn:hover { border-color: rgba(255,255,255,.26); }
 
-/*
- * 浅色的那一半：**遮罩主要挪到卡片上，背景只铺一层可调的薄纱**。
- *
- * 深色那边靠一层压暗层把整张壁纸按下去，白字才站得住。浅色不走这条路 ——
- * 厚白纱会把壁纸洗得只剩个影子，而这一款的主角就是那张图。
- * 所以正文的可读性由卡片自己负责，卡片一厚，就再也不会被壁纸的颜色串上来；
- * 背景那层纱只管把图往后推一点，让卡片从图里跳出来（ani-rss-themes#3），
- * 浓淡交给用户。落在图上的那几个标题另有交代，见 presets/acg/preset.css 里那圈光晕。
- */
 html[data-ani-mode="light"] body::after {
-    /* 压暗层换成一层白纱，浓淡由页面设置的滑块给（--ani-wp-veil）。
-       拉到 0 时整层不渲染（display: none），不是把颜色设成透明 —— 那样它还是一层
-       铺满视口的固定层，每次滚动都要跟着重新合成一遍，理由同本文件里 body::before 那段。
-       颜色取浅色 background 往白里再提一档，纱是冷白的，和卡片的底色一个方向。 */
     display: var(--ani-wp-veil-display, none);
     background: rgba(244, 247, 255, var(--ani-wp-veil, 0));
 }
 
 html[data-ani-mode="light"] {
-    /* 外壳（顶栏、侧栏、底部导航）继续当玻璃使：上面只有图标和一行标题，
-       透一点不影响读，壁纸从它后面走过去正是这一款要的 */
-    --ani-surface-alpha: .8;
-    /* 卡片按不透明处理：正文、表格、日志都压在上面，壁纸透上来就是干扰。
-       留 .96 而不是 1 —— 边缘还留着一点点玻璃的意思，但颜色已经串不上来了 */
-    --ani-card-alpha: .96;
+    /* 外壳与内容面板统一 .74 半透明，壁纸一致透出，告别不透明外壳与玻璃卡片割裂 */
+    --ani-surface-alpha: .74;
+    --ani-card-alpha: .74;
 }
-html[data-ani-mode="light"] .v-card { border-color: rgba(16,24,48,.14); }
-html[data-ani-mode="light"] .v-btn:hover { border-color: rgba(16,24,48,.3); }
+html[data-ani-mode="light"] .v-card { border-color: rgba(30,44,84,.11); }
+html[data-ani-mode="light"] .v-btn:hover { border-color: rgba(30,44,84,.22); }
 `,
     },
 

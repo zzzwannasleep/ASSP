@@ -106,6 +106,31 @@ const meta = computed(() => SOURCES[props.source])
 const coverOf = (url?: string) =>
   !url ? '' : __DEMO__ ? url : proxyImage(posterUrl(url))
 
+/* ── 视图模式（海报墙 / 列表） ── */
+type ViewMode = 'poster' | 'list'
+const VIEW_MODE_KEY = 'ani-rss-source-view-mode'
+
+function loadViewMode(): ViewMode {
+  try {
+    const saved = localStorage.getItem(VIEW_MODE_KEY)
+    if (saved === 'poster' || saved === 'list') return saved
+  } catch {
+    // 隐私模式或禁用存储时静默回退默认视图
+  }
+  return mobile.value ? 'list' : 'poster'
+}
+
+const viewMode = ref<ViewMode>(loadViewMode())
+
+function setViewMode(mode: ViewMode) {
+  viewMode.value = mode
+  try {
+    localStorage.setItem(VIEW_MODE_KEY, mode)
+  } catch {
+    // 忽略存储写入异常
+  }
+}
+
 /* ── 状态 ── */
 const loading = ref(false)
 const weeks = ref<Week[]>([])
@@ -114,6 +139,8 @@ const season = ref('')
 /* clearable 清空时写回的是 null，而 @click:clear 紧接着就去 trim —— 见 clearableText */
 const keyword = clearableText()
 const weekTab = ref(0)
+/** 加载失败的封面记录，避免出现浏览器破图图标 */
+const brokenCovers = ref<Record<string, boolean>>({})
 
 /**
  * weeks / groups / seasons 现在装的是哪一家的结果。
@@ -129,11 +156,23 @@ const loadedSource = ref('')
 
 /** 展开中的番剧 → 它的字幕组，取过就缓存，来回点不重复请求 */
 const openKey = ref('')
+/** 海报墙模式下当前打开的字幕组详情子弹窗 */
+const detailItem = ref<Item | null>(null)
 const groups = ref<Record<string, Group[]>>({})
-const groupLoading = ref(false)
+const groupLoadingKey = ref('')
 
 /** 篮子，跨番剧累计。每一条带着它自己挑好的匹配规则 */
 const basket = ref<{item: Item; group: Group; match: string[]}[]>([])
+
+/** 每部番在篮子里已选了几个字幕组（O(1) 查询，给海报角标与列表状态用） */
+const basketCountByKey = computed(() => {
+  const counts = new Map<string, number>()
+  for (const b of basket.value) {
+    counts.set(b.item.key, (counts.get(b.item.key) ?? 0) + 1)
+  }
+  return counts
+})
+const basketCountOf = (it: Item) => basketCountByKey.value.get(it.key) ?? 0
 
 /**
  * 把订阅换成一个「定位条件」。**三家收的根本不是同一样东西**，别拿一个值喂三家：
@@ -257,6 +296,8 @@ function mapGroups(list: RssSourceGroup[]): Group[] {
 async function fetchList() {
   loading.value = true
   openKey.value = ''
+  detailItem.value = null
+  brokenCovers.value = {}
   try {
     const k = keyword.value.trim()
     const r = await api.rssSourceList({
@@ -288,13 +329,10 @@ async function fetchList() {
     loadedSource.value = props.source
     if (!weeks.value.length) ui.warn('没有查到番剧')
     /*
-     * 演示站：列表一出来就替人展开第一个「订阅过」的番。
-     *
-     * 组名右边那颗「已订阅」要走到「添加订阅 → 某站 → 浏览番剧列表 → 展开一部」才看得见，
-     * 五层之后才有反馈 —— 预览站上没人会这么点，于是「新功能在预览里看不到」。
-     * 只省这一下点击，别的交互一点不改。
+     * 演示站：列表模式下默认替人展开第一个「订阅过」的番，方便直接看到组级「已订阅」角标；
+     * 海报墙模式下不自动弹子弹窗，保留整墙浏览体验且避免叠加多余弹窗层。
      */
-    if (__DEMO__ && weeks.value.length) {
+    if (__DEMO__ && viewMode.value === 'list' && weeks.value.length) {
       const withSub = weeks.value.flatMap(w => w.items).find(i => i.exists)
       const first = withSub || weeks.value[0].items[0]
       if (first) void toggleItem(first)
@@ -304,21 +342,36 @@ async function fetchList() {
   }
 }
 
+async function ensureGroups(it: Item) {
+  if (groups.value[it.key]) return
+  groupLoadingKey.value = it.key
+  try {
+    const raw = await api.rssSourceGroups(meta.value.code, it.key)
+    groups.value[it.key] = mapGroups(raw)
+    if (!groups.value[it.key].length) ui.warn('这部番还没有可用的字幕组 RSS')
+  } finally {
+    if (groupLoadingKey.value === it.key) groupLoadingKey.value = ''
+  }
+}
+
 async function toggleItem(it: Item) {
   if (openKey.value === it.key) {
     openKey.value = ''
     return
   }
   openKey.value = it.key
-  if (groups.value[it.key]) return
-  groupLoading.value = true
-  try {
-    const raw = await api.rssSourceGroups(meta.value.code, it.key)
-    groups.value[it.key] = mapGroups(raw)
-    if (!groups.value[it.key].length) ui.warn('这部番还没有可用的字幕组 RSS')
-  } finally {
-    groupLoading.value = false
-  }
+  await ensureGroups(it)
+}
+
+async function openDetail(it: Item) {
+  detailItem.value = it
+  openRss.value = ''
+  await ensureGroups(it)
+}
+
+function closeDetail() {
+  detailItem.value = null
+  openRss.value = ''
 }
 
 /** 展开中的字幕组（看它最近发了什么），一次只开一个 */
@@ -385,6 +438,7 @@ function confirmMatch() {
     subgroup: cur.group.label,
     match,
   })
+  detailItem.value = null
   model.value = false
 }
 
@@ -418,6 +472,7 @@ function handOffBasket() {
     match: b.match,
   }))
   basket.value = []
+  detailItem.value = null
   emit('pickMany', picked)
   model.value = false
 }
@@ -435,13 +490,19 @@ function dropList() {
   season.value = ''
   keyword.value = ''
   openKey.value = ''
+  detailItem.value = null
   openRss.value = ''
+  brokenCovers.value = {}
   weekTab.value = 0
   loadedSource.value = ''
 }
 
 watch(model, v => {
-  if (!v) return
+  if (!v) {
+    detailItem.value = null
+    matchFor.value = null
+    return
+  }
   basket.value = []
   /*
    * 订阅列表要在这儿补拉一次。
@@ -464,7 +525,7 @@ watch(model, v => {
     return
   }
   if (!weeks.value.length) void fetchList()
-})
+}, {immediate: true})
 watch(season, (v, old) => {
   // 列表刚作废（换来源）时不管：紧接着的 fetchList 会带上新的季度
   if (!loadedSource.value) return
@@ -506,16 +567,21 @@ function search() {
 </script>
 
 <template>
-  <v-dialog v-model="model" :fullscreen="mobile" max-width="1100" scrollable>
+  <v-dialog
+      v-model="model"
+      :fullscreen="mobile"
+      :max-width="mobile ? undefined : 1440"
+      :width="mobile ? undefined : '94vw'"
+      scrollable>
     <v-card class="browser">
       <v-card-title class="d-flex align-center ga-3 py-4">
         <v-icon icon="mdi-calendar-week" size="22"/>
         <span>{{ meta.name }} 番剧列表</span>
         <v-spacer/>
-        <v-btn icon="mdi-close" size="small" variant="text" @click="model = false"/>
+        <v-btn aria-label="关闭" icon="mdi-close" size="small" variant="text" @click="model = false"/>
       </v-card-title>
 
-      <!-- 工具条：搜索 + 季度 + 按钮。三样都可能不存在，用 gap 撑开而不是塞满 -->
+      <!-- 工具条：搜索 + 季度 + 搜索按钮 + 视图切换 -->
       <div class="toolbar">
         <v-text-field
             v-model="keyword" :placeholder="meta.searchable ? '搜索番剧名' : '在本季结果里过滤'"
@@ -530,6 +596,35 @@ function search() {
                prepend-icon="mdi-magnify" variant="tonal" @click="search">
           搜索
         </v-btn>
+        <div aria-label="视图模式" class="view-switch" role="group">
+          <span
+              :class="{'is-list': viewMode === 'list'}"
+              aria-hidden="true"
+              class="view-switch-thumb"
+          />
+          <button
+              :aria-pressed="viewMode === 'poster'"
+              :class="{'is-active': viewMode === 'poster'}"
+              aria-label="海报墙模式"
+              class="view-switch-btn"
+              type="button"
+              @click="setViewMode('poster')"
+          >
+            <v-icon icon="mdi-view-grid-outline" size="18"/>
+            <span>海报墙</span>
+          </button>
+          <button
+              :aria-pressed="viewMode === 'list'"
+              :class="{'is-active': viewMode === 'list'}"
+              aria-label="列表模式"
+              class="view-switch-btn"
+              type="button"
+              @click="setViewMode('list')"
+          >
+            <v-icon icon="mdi-view-list-outline" size="18"/>
+            <span>列表</span>
+          </button>
+        </div>
       </div>
 
       <!-- 星期条：这就是「一键按星期看」。今天排在最前，后端已经排好序 -->
@@ -542,39 +637,96 @@ function search() {
       <v-divider/>
 
       <v-card-text class="body">
-        <div v-if="loading" class="grid">
+        <!-- 骨架屏：按当前视图形态占位，切视图或加载时不跳动 -->
+        <div v-if="loading && viewMode === 'poster'" class="poster-grid">
+          <div v-for="i in 12" :key="i" class="poster-skeleton">
+            <div class="sk poster-skeleton-img"/>
+            <div class="poster-skeleton-info">
+              <div class="sk poster-skeleton-line"/>
+              <div class="sk poster-skeleton-line poster-skeleton-line--short"/>
+            </div>
+          </div>
+        </div>
+
+        <div v-else-if="loading" class="grid">
           <v-skeleton-loader v-for="i in 8" :key="i" class="rounded-lg" type="list-item-avatar-two-line"/>
         </div>
 
         <v-empty-state v-else-if="!weeks.length" icon="mdi-calendar-remove"
                        text="换个关键词或季度再试" title="这里还没有番剧"/>
 
-        <div v-else class="grid">
+        <Transition v-else mode="out-in" name="view-fade">
+          <!-- ── 海报墙模式（PC 大海报墙，点开走宽敞的字幕组详情子弹窗） ── -->
+          <div v-if="viewMode === 'poster'" key="poster" class="poster-grid">
+          <div
+              v-for="it in shownItems"
+              :key="it.key"
+              :class="['poster-card', 'tile', {open: detailItem?.key === it.key, 'has-basket': basketCountOf(it) > 0}]">
+            <button class="poster-btn tile-head" type="button" @click="openDetail(it)">
+              <div class="poster-media">
+                <img
+                    v-if="it.cover && !brokenCovers[it.key]"
+                    :alt="it.title"
+                    :src="coverOf(it.cover)"
+                    class="poster-img"
+                    decoding="async"
+                    loading="lazy"
+                    @error="brokenCovers[it.key] = true"/>
+                <div v-else class="poster-ph">
+                  <v-icon icon="mdi-television-classic" size="36"/>
+                </div>
+
+                <!-- 左上角标：已订阅 / 篮子已选数量 -->
+                <div v-if="it.exists || basketCountOf(it) > 0" class="poster-badges-left">
+                  <span v-if="it.exists" class="poster-pill poster-pill--sub">已订阅</span>
+                  <span v-if="basketCountOf(it) > 0" class="poster-pill poster-pill--picked">
+                    已选 {{ basketCountOf(it) }}
+                  </span>
+                </div>
+
+                <!-- 右上角标：金星评分 -->
+                <span v-if="it.score" class="poster-pill poster-pill--score">
+                  ★ {{ it.score.toFixed(1) }}
+                </span>
+              </div>
+
+              <div class="poster-info">
+                <div :title="it.title" class="poster-title">{{ it.title }}</div>
+                <div class="poster-cue-row">
+                  <span v-if="basketCountOf(it) > 0" class="poster-cue poster-cue--picked">
+                    已选 {{ basketCountOf(it) }} 个字幕组
+                  </span>
+                  <span v-else class="poster-cue">选择字幕组 →</span>
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+          <!-- ── 列表模式（单列快速内联展开） ── -->
+          <div v-else key="list" class="grid">
           <div v-for="it in shownItems" :key="it.key" :class="{open: openKey === it.key}" class="tile">
             <button class="tile-head" type="button" @click="toggleItem(it)">
               <div class="cover">
-                <!-- 必须给 height：不给的话 v-img 按图片的固有比例撑一个 .v-responsive
-                     出来，横版封面（有些站只给横图）算出来才三十来像素高，缩在 74px 的
-                     框子顶上变成一条 —— 剩下的全是灰底。钉死 100% 让它永远占满框，
-                     裁剪交给 object-fit。Vuetify 那条 .v-responsive{max-height:100%}
-                     是组件自己的规则，不去改它。 -->
-                <v-img v-if="it.cover" :src="coverOf(it.cover)" cover height="100%">
-                  <template #placeholder>
-                    <div class="cover-ph">
-                      <v-icon icon="mdi-image-outline" size="20"/>
-                    </div>
-                  </template>
-                </v-img>
+                <img
+                    v-if="it.cover && !brokenCovers[it.key]"
+                    :alt="it.title"
+                    :src="coverOf(it.cover)"
+                    class="cover-img"
+                    decoding="async"
+                    loading="lazy"
+                    @error="brokenCovers[it.key] = true"/>
                 <div v-else class="cover-ph">
-                  <v-icon icon="mdi-television-classic" size="22"/>
+                  <v-icon icon="mdi-television-classic" size="24"/>
                 </div>
                 <span v-if="it.exists" class="flag">已订阅</span>
               </div>
               <div class="tile-meta">
                 <div class="tile-title">{{ it.title }}</div>
                 <!-- 展不展开右边那颗箭头已经说清楚了，不用再写一遍「看字幕组」 -->
-                <div v-if="it.score" class="tile-sub">
-                  <span class="score">★ {{ it.score.toFixed(1) }}</span>
+                <div v-if="it.score || basketCountOf(it) > 0" class="tile-sub">
+                  <span v-if="it.score" class="score">★ {{ it.score.toFixed(1) }}</span>
+                  <span v-if="basketCountOf(it) > 0" class="tile-picked-badge">已选 {{ basketCountOf(it) }}</span>
                 </div>
               </div>
               <v-icon :class="{flip: openKey === it.key}" class="chev" icon="mdi-chevron-down" size="20"/>
@@ -582,57 +734,57 @@ function search() {
 
             <v-expand-transition>
               <div v-if="openKey === it.key" class="groups">
-                <div v-if="groupLoading" class="groups-load">
+                <div v-if="groupLoadingKey === it.key" class="groups-load">
                   <v-progress-circular indeterminate size="22" width="2"/>
                 </div>
                 <template v-else>
                   <div v-for="g in groups[it.key] || []" :key="g.rss">
-                  <div class="group">
-                    <v-checkbox-btn :model-value="inBasket(g)" density="compact"
-                                    @update:model-value="toggleBasket(it, g)"/>
-                    <div class="group-meta">
-                      <!-- 已订阅就挂在组名右边：挑组的时候要的就是「这一部、这个组，我订过没有」 -->
-                      <div class="group-title">
-                        <span class="group-name">{{ g.label }}</span>
-                        <v-chip
-                            v-if="subscribedBy(g)" class="group-flag" color="success" size="x-small"
-                            :title="`已订阅：${subscribedBy(g)}`" variant="tonal">
-                          已订阅
-                        </v-chip>
-                      </div>
-                      <div v-if="g.sub" class="group-sub">{{ g.sub }}</div>
-                      <div v-if="g.tags?.length" class="group-tags">
-                        <v-chip v-for="t in g.tags" :key="t" size="x-small" variant="tonal">{{ t }}</v-chip>
-                      </div>
-                    </div>
-                    <v-btn color="primary" prepend-icon="mdi-plus" size="small" variant="tonal"
-                           :title="subscribedBy(g) ? `这个组已经在订阅「${subscribedBy(g)}」里，再添加会撞名` : '添加这条订阅'"
-                           @click="openMatch(it, g)">
-                      添加
-                    </v-btn>
-                    <!-- 展开看这个组最近发了什么：命名、体积、发布时间，
-                         订之前扫一眼就知道这个组合不合适 -->
-                    <v-btn v-if="g.items.length" :icon="openRss === g.rss ? 'mdi-chevron-up' : 'mdi-chevron-down'"
-                           :title="openRss === g.rss ? '收起最近资源' : '看最近资源'" size="small" variant="text"
-                           @click="openRss = openRss === g.rss ? '' : g.rss"/>
-                  </div>
-
-                  <v-expand-transition>
-                    <div v-if="openRss === g.rss" class="res">
-                      <div v-for="(r, ri) in g.items" :key="ri" class="res-row">
-                        <div class="res-meta">
-                          <div class="res-title">{{ r.title }}</div>
-                          <div class="res-sub">{{ [r.size, r.time].filter(Boolean).join(' · ') }}</div>
+                    <div class="group">
+                      <v-checkbox-btn :model-value="inBasket(g)" density="compact"
+                                      @update:model-value="toggleBasket(it, g)"/>
+                      <div class="group-meta">
+                        <!-- 已订阅就挂在组名右边：挑组的时候要的就是「这一部、这个组，我订过没有」 -->
+                        <div class="group-title">
+                          <span class="group-name">{{ g.label }}</span>
+                          <v-chip
+                              v-if="subscribedBy(g)" class="group-flag" color="success" size="x-small"
+                              :title="`已订阅：${subscribedBy(g)}`" variant="tonal">
+                            已订阅
+                          </v-chip>
                         </div>
-                        <v-btn v-if="r.magnet" icon="mdi-magnet" size="x-small" title="复制磁力链接"
-                               variant="text" @click="copyMagnet(r.magnet)"/>
-                        <v-btn v-if="r.torrent" :href="r.torrent" icon="mdi-download-outline" rel="noopener"
-                               size="x-small" target="_blank" title="下载种子" variant="text"/>
+                        <div v-if="g.sub" class="group-sub">{{ g.sub }}</div>
+                        <div v-if="g.tags?.length" class="group-tags">
+                          <v-chip v-for="t in g.tags" :key="t" size="x-small" variant="tonal">{{ t }}</v-chip>
+                        </div>
                       </div>
+                      <v-btn color="primary" prepend-icon="mdi-plus" size="small" variant="tonal"
+                             :title="subscribedBy(g) ? `这个组已经在订阅「${subscribedBy(g)}」里，再添加会撞名` : '添加这条订阅'"
+                             @click="openMatch(it, g)">
+                        添加
+                      </v-btn>
+                      <!-- 展开看这个组最近发了什么：命名、体积、发布时间，
+                           订之前扫一眼就知道这个组合不合适 -->
+                      <v-btn v-if="g.items.length" :icon="openRss === g.rss ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                             :title="openRss === g.rss ? '收起最近资源' : '看最近资源'" size="small" variant="text"
+                             @click="openRss = openRss === g.rss ? '' : g.rss"/>
                     </div>
-                  </v-expand-transition>
+
+                    <v-expand-transition>
+                      <div v-if="openRss === g.rss" class="res">
+                        <div v-for="(r, ri) in g.items" :key="ri" class="res-row">
+                          <div class="res-meta">
+                            <div class="res-title">{{ r.title }}</div>
+                            <div class="res-sub">{{ [r.size, r.time].filter(Boolean).join(' · ') }}</div>
+                          </div>
+                          <v-btn v-if="r.magnet" icon="mdi-magnet" size="x-small" title="复制磁力链接"
+                                 variant="text" @click="copyMagnet(r.magnet)"/>
+                          <v-btn v-if="r.torrent" :href="r.torrent" icon="mdi-download-outline" rel="noopener"
+                                 size="x-small" target="_blank" title="下载种子" variant="text"/>
+                        </div>
+                      </div>
+                    </v-expand-transition>
                   </div>
-                  <a v-if="it.link" :href="it.link" class="group-link" rel="noopener" target="_blank">
+                  <a v-if="it.link" :href="it.link" class="group-link touch-link" rel="noopener" target="_blank">
                     在 {{ meta.name }} 打开
                     <v-icon icon="mdi-open-in-new" size="13"/>
                   </a>
@@ -641,6 +793,7 @@ function search() {
             </v-expand-transition>
           </div>
         </div>
+        </Transition>
       </v-card-text>
 
       <!-- 选了才出现：没选东西时摆一条灰工具条只会让人以为坏了 -->
@@ -658,8 +811,121 @@ function search() {
     </v-card>
   </v-dialog>
 
+  <!-- 海报墙模式：独立的宽敞字幕组选择子弹窗（不往 180px 窄列里硬塞种子名） -->
+  <v-dialog
+      :fullscreen="mobile"
+      :max-width="mobile ? undefined : 820"
+      :model-value="!!detailItem"
+      scroll-strategy="none"
+      scrollable
+      @update:model-value="v => { if (!v) closeDetail() }">
+    <v-card v-if="detailItem" class="detail-card">
+      <div class="detail-head">
+        <div class="detail-cover">
+          <img
+              v-if="detailItem.cover && !brokenCovers[detailItem.key]"
+              :alt="detailItem.title"
+              :src="coverOf(detailItem.cover)"
+              class="detail-cover-img"
+              decoding="async"
+              @error="brokenCovers[detailItem.key] = true"/>
+          <div v-else class="cover-ph">
+            <v-icon icon="mdi-television-classic" size="26"/>
+          </div>
+        </div>
+
+        <div class="detail-meta">
+          <div class="detail-title">{{ detailItem.title }}</div>
+          <div class="detail-badges">
+            <span v-if="detailItem.score" class="detail-score">★ {{ detailItem.score.toFixed(1) }}</span>
+            <v-chip v-if="detailItem.exists" color="success" size="x-small" variant="tonal">已订阅</v-chip>
+            <v-chip v-if="basketCountOf(detailItem) > 0" color="primary" size="x-small" variant="flat">
+              已选 {{ basketCountOf(detailItem) }}
+            </v-chip>
+            <a v-if="detailItem.link" :href="detailItem.link" class="detail-link touch-link"
+               rel="noopener" target="_blank">
+              在 {{ meta.name }} 打开
+              <v-icon icon="mdi-open-in-new" size="13"/>
+            </a>
+          </div>
+        </div>
+
+        <v-btn aria-label="关闭" class="detail-close" icon="mdi-close" size="small" variant="text"
+               @click="closeDetail"/>
+      </div>
+
+      <v-divider/>
+
+      <v-card-text class="detail-body">
+        <div v-if="groupLoadingKey === detailItem.key" class="groups-load">
+          <v-progress-circular indeterminate size="26" width="2"/>
+        </div>
+        <div v-else-if="!(groups[detailItem.key]?.length)" class="detail-empty">
+          这部番还没有可用的字幕组 RSS
+        </div>
+        <div v-else class="detail-groups">
+          <div v-for="g in groups[detailItem.key] || []" :key="g.rss">
+            <div class="group">
+              <v-checkbox-btn :model-value="inBasket(g)" density="compact"
+                              @update:model-value="toggleBasket(detailItem, g)"/>
+              <div class="group-meta">
+                <div class="group-title">
+                  <span class="group-name">{{ g.label }}</span>
+                  <v-chip
+                      v-if="subscribedBy(g)" class="group-flag" color="success" size="x-small"
+                      :title="`已订阅：${subscribedBy(g)}`" variant="tonal">
+                    已订阅
+                  </v-chip>
+                </div>
+                <div v-if="g.sub" class="group-sub">{{ g.sub }}</div>
+                <div v-if="g.tags?.length" class="group-tags">
+                  <v-chip v-for="t in g.tags" :key="t" size="x-small" variant="tonal">{{ t }}</v-chip>
+                </div>
+              </div>
+              <v-btn color="primary" prepend-icon="mdi-plus" size="small" variant="tonal"
+                     :title="subscribedBy(g) ? `这个组已经在订阅「${subscribedBy(g)}」里，再添加会撞名` : '添加这条订阅'"
+                     @click="openMatch(detailItem, g)">
+                添加
+              </v-btn>
+              <v-btn v-if="g.items.length" :icon="openRss === g.rss ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                     :title="openRss === g.rss ? '收起最近资源' : '看最近资源'" size="small" variant="text"
+                     @click="openRss = openRss === g.rss ? '' : g.rss"/>
+            </div>
+
+            <v-expand-transition>
+              <div v-if="openRss === g.rss" class="res">
+                <div v-for="(r, ri) in g.items" :key="ri" class="res-row">
+                  <div class="res-meta">
+                    <div class="res-title">{{ r.title }}</div>
+                    <div class="res-sub">{{ [r.size, r.time].filter(Boolean).join(' · ') }}</div>
+                  </div>
+                  <v-btn v-if="r.magnet" icon="mdi-magnet" size="x-small" title="复制磁力链接"
+                         variant="text" @click="copyMagnet(r.magnet)"/>
+                  <v-btn v-if="r.torrent" :href="r.torrent" icon="mdi-download-outline" rel="noopener"
+                         size="x-small" target="_blank" title="下载种子" variant="text"/>
+                </div>
+              </div>
+            </v-expand-transition>
+          </div>
+        </div>
+      </v-card-text>
+
+      <v-slide-y-reverse-transition>
+        <div v-if="basket.length" class="basket">
+          <span class="text-body-2">已选 {{ basket.length }} 个字幕组</span>
+          <v-spacer/>
+          <v-btn size="small" variant="text" @click="closeDetail">继续浏览</v-btn>
+          <v-btn color="primary" prepend-icon="mdi-playlist-plus" size="small" variant="flat"
+                 @click="handOffBasket">
+            下一步（{{ basket.length }}）
+          </v-btn>
+        </div>
+      </v-slide-y-reverse-transition>
+    </v-card>
+  </v-dialog>
+
   <!-- 匹配规则：一个字幕组常常同时发简繁 / 多分辨率，不挑就会一集下好几遍 -->
-  <v-dialog :model-value="!!matchFor" max-width="520" @update:model-value="matchFor = null">
+  <v-dialog :model-value="!!matchFor" max-width="520" scroll-strategy="none" @update:model-value="matchFor = null">
     <v-card v-if="matchFor">
       <v-card-title class="pt-4">选择要下载的版本</v-card-title>
       <v-card-subtitle class="pb-4">{{ matchFor.group.label }} · {{ matchFor.item.title }}</v-card-subtitle>
@@ -692,7 +958,7 @@ function search() {
     flex-direction: column;
 }
 
-/* 工具条：三件套之间给 12px，别贴在一起；窄屏让搜索自己掉一行 */
+/* 工具条：搜索 + 季度 + 按钮 + 视图切换；窄屏自动换行避免横向溢出 */
 .toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -714,6 +980,106 @@ function search() {
 /* 和 comfortable 的输入框同高，并排放着才像一排 */
 .tool-btn {
     height: 48px;
+    border-radius: var(--acg-r-md, 10px);
+}
+
+.view-switch {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    height: 48px;
+    padding: 3px;
+    border-radius: var(--acg-r-md, 10px);
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    background: rgba(var(--v-theme-on-surface), .04);
+    isolation: isolate;
+}
+
+.view-switch-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    z-index: 0;
+    width: calc(50% - 3px);
+    border-radius: calc(var(--acg-r-md, 10px) - 2px);
+    background: linear-gradient(
+        180deg,
+        rgba(var(--v-theme-primary), .22) 0%,
+        rgba(var(--v-theme-primary), .13) 100%
+    );
+    border: 1px solid rgba(var(--v-theme-primary), .42);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .2),
+        0 2px 8px rgba(var(--v-theme-primary), .18);
+    pointer-events: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.view-switch-thumb.is-list {
+    transform: translate3d(100%, 0, 0);
+}
+
+.view-switch-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: calc(var(--acg-r-md, 10px) - 2px);
+    background: transparent;
+    color: rgba(var(--v-theme-on-surface), .74);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.view-switch-btn:hover:not(.is-active) {
+    color: rgb(var(--v-theme-on-surface));
+}
+
+.view-switch-btn:active {
+    transform: scale(0.96);
+}
+
+.view-switch-btn.is-active {
+    color: rgb(var(--v-theme-primary));
+}
+
+.view-switch-btn:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: -2px;
+}
+
+.view-fade-enter-active,
+.view-fade-leave-active {
+    transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.view-fade-enter-from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+}
+
+.view-fade-leave-to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
 }
 
 .weekbar {
@@ -724,15 +1090,292 @@ function search() {
     padding: 20px;
 }
 
+/* ══════════ 海报墙模式（PC 宽屏大海报，60fps 合成器动效） ══════════ */
+.poster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+.poster-card {
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: var(--acg-r-lg, 14px);
+    background: rgba(var(--v-theme-on-surface), .025);
+    overflow: hidden;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 310px;
+    transition:
+        transform var(--m-dur, 200ms) var(--m-ease, ease),
+        border-color var(--m-dur, 200ms) var(--m-ease, ease);
+}
+
+.poster-card.has-basket,
+.poster-card.open {
+    border-color: rgba(var(--v-theme-primary), .65);
+}
+
+.poster-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.poster-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background: rgba(var(--v-theme-on-surface), .07);
+}
+
+.poster-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--m-dur, 220ms) var(--m-ease, ease);
+}
+
+.poster-ph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: rgba(var(--v-theme-on-surface), .35);
+}
+
+/* 角标：纯半透明深底/实色胶囊，严禁 backdrop-filter，保证 60+ 番剧滚动 60fps */
+.poster-badges-left {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    pointer-events: none;
+}
+
+.poster-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: var(--acg-r-sm, 6px);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.45;
+    letter-spacing: .01em;
+    pointer-events: none;
+}
+
+.poster-pill--sub {
+    background: rgba(16, 138, 68, .92);
+    color: #fff;
+}
+
+.poster-pill--picked {
+    background: rgb(var(--v-theme-primary));
+    color: rgb(var(--v-theme-on-primary));
+}
+
+.poster-pill--score {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 1;
+    background: rgba(11, 16, 28, .82);
+    color: #fbbf24;
+}
+
+.poster-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 11px 11px;
+}
+
+.poster-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    min-height: calc(13.5px * 1.35 * 2);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+.poster-cue-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+}
+
+.poster-cue {
+    color: rgba(var(--v-theme-on-surface), .58);
+    transition: color var(--m-dur, 180ms) var(--m-ease, ease);
+}
+
+.poster-cue--picked {
+    color: rgb(var(--v-theme-primary));
+    font-weight: 600;
+}
+
+@media (hover: hover) {
+    .poster-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(var(--v-theme-primary), .55);
+    }
+
+    .poster-card:hover .poster-img {
+        transform: scale(1.04);
+    }
+
+    .poster-card:hover .poster-cue {
+        color: rgb(var(--v-theme-primary));
+    }
+}
+
+.poster-skeleton {
+    border-radius: var(--acg-r-lg, 14px);
+    overflow: hidden;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    background: rgba(var(--v-theme-on-surface), .02);
+}
+
+.poster-skeleton-img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    border-radius: 0;
+}
+
+.poster-skeleton-info {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 11px 12px;
+}
+
+.poster-skeleton-line {
+    height: 13px;
+    border-radius: var(--acg-r-sm, 6px);
+}
+
+.poster-skeleton-line--short {
+    width: 62%;
+}
+
+/* ══════════ 字幕组详情子弹窗（海报墙点击打开） ══════════ */
+.detail-card {
+    display: flex;
+    flex-direction: column;
+}
+
+.detail-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 18px 20px;
+}
+
+.detail-cover {
+    flex: 0 0 auto;
+    width: 72px;
+    height: 100px;
+    border-radius: var(--acg-r-md, 10px);
+    overflow: hidden;
+    background: rgba(var(--v-theme-on-surface), .07);
+}
+
+.detail-cover-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.detail-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.detail-title {
+    font-size: 16.5px;
+    font-weight: 700;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.detail-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.detail-score {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--acg-r-sm, 6px);
+    background: rgba(var(--v-theme-warning), .14);
+    color: rgb(var(--v-theme-warning));
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.detail-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+}
+
+.detail-link:hover {
+    text-decoration: underline;
+}
+
+.detail-close {
+    flex: 0 0 auto;
+}
+
+.detail-body {
+    padding: 14px 20px 20px;
+    min-height: 180px;
+}
+
+.detail-groups > div + div {
+    margin-top: 6px;
+}
+
+.detail-empty {
+    padding: 36px 0;
+    text-align: center;
+    font-size: 13.5px;
+    color: rgba(var(--v-theme-on-surface), .58);
+}
+
+/* ══════════ 列表模式（单列快速内联展开） ══════════ */
 /*
- * 一行一部番，不排多列。
- *
- * 原来是 auto-fill minmax(268px)，宽屏排三到四列。问题不在列表本身，在展开之后：
- * 一格只有 268px，「最近资源」那几行的种子名
- *（`[ANi] 转学后班上的清纯可爱美少女 - 08 [1080P][Baha][WEB-DL][AAC AVC][CHT].mp4` 这种）
- * 只剩不到 200px，一律在第一个方括号那儿就省略号收尾 —— 而看清这一串正是
- * 「订之前先看一眼这个组的命名、分辨率、字幕语言」的全部意义，看不清等于这块白做。
- * 单列之后同一位置有近 1000px，配上下面 .res-title 的折行，整串都在。
+ * 一行一部番，不排多列：展开后「最近资源」的种子名横向空间充足，折行可看全。
  */
 .grid {
     display: grid;
@@ -741,52 +1384,52 @@ function search() {
     align-items: start;
 }
 
-.tile {
+.grid > .tile {
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-    border-radius: 14px;
+    border-radius: var(--acg-r-lg, 14px);
     background: rgba(var(--v-theme-on-surface), .02);
     overflow: hidden;
-    transition: border-color var(--m-dur) var(--m-ease), background-color var(--m-dur) var(--m-ease);
+    transition: border-color var(--m-dur, 200ms) var(--m-ease, ease), background-color var(--m-dur, 200ms) var(--m-ease, ease);
 }
 
-/*
- * 悬停只换边框和底色，不再往上抬。
- *
- * 原来是 translateY(-2px) + 一层阴影。抬起这件事在网格里根本站不住：
- * 卡片自己 overflow: hidden，外面又套着 v-card-text 那个滚动容器，
- * 抬到容器边缘的那张会被切掉一截 —— 动效没做成「浮起来」，做成了「被啃掉一块」。
- * 而且这一格随时会展开成一整块字幕组列表，抬一下再展开，两段位移叠在一起直接抖。
- */
-.tile:hover {
+.grid > .tile:hover {
     border-color: rgba(var(--v-theme-primary), .5);
     background: rgba(var(--v-theme-on-surface), .05);
 }
 
 /* 展开的那张：边框再深一点，表示「当前在看这个」 */
-.tile.open {
+.grid > .tile.open {
     border-color: rgba(var(--v-theme-primary), .6);
 }
 
-.tile-head {
+.grid > .tile > .tile-head {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 14px;
     width: 100%;
-    padding: 10px;
+    padding: 10px 12px;
     text-align: left;
     background: none;
     border: 0;
+    color: inherit;
     cursor: pointer;
 }
 
 .cover {
     position: relative;
     flex: 0 0 auto;
-    width: 54px;
-    height: 74px;
-    border-radius: 8px;
+    width: 64px;
+    height: 90px;
+    border-radius: var(--acg-r-md, 10px);
     overflow: hidden;
     background: rgba(var(--v-theme-on-surface), .06);
+}
+
+.cover-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
 }
 
 .cover-ph {
@@ -801,14 +1444,13 @@ function search() {
 .flag {
     position: absolute;
     inset: auto 0 0 0;
-    /* 和封面同一个圆角，别只指望 .cover 的 overflow */
-    border-radius: 0 0 8px 8px;
+    border-radius: 0 0 var(--acg-r-md, 10px) var(--acg-r-md, 10px);
     padding: 2px 0;
-    font-size: 10px;
+    font-size: 10.5px;
+    font-weight: 600;
     text-align: center;
     color: #fff;
-    /* 不用 primary：主题色可能是浅色，白字压不住 */
-    background: rgba(0, 0, 0, .68);
+    background: rgba(16, 138, 68, .9);
 }
 
 .tile-meta {
@@ -817,10 +1459,9 @@ function search() {
 }
 
 .tile-title {
-    font-size: 13.5px;
+    font-size: 14px;
     font-weight: 600;
-    line-height: 1.35;
-    /* 番剧名很长，压两行，超出省略 */
+    line-height: 1.38;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -830,11 +1471,23 @@ function search() {
 
 .tile-sub {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     margin-top: 6px;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(var(--v-theme-on-surface), .62);
+}
+
+.tile-picked-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: var(--acg-r-sm, 6px);
+    background: rgba(var(--v-theme-primary), .14);
+    color: rgb(var(--v-theme-primary));
+    font-size: 11px;
+    font-weight: 600;
 }
 
 .score {
@@ -853,14 +1506,14 @@ function search() {
 }
 
 .groups {
-    padding: 4px 10px 10px;
+    padding: 6px 12px 12px;
     border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .groups-load {
     display: flex;
     justify-content: center;
-    padding: 18px 0;
+    padding: 22px 0;
 }
 
 /* 每个字幕组一行，行与行之间 6px —— 挨着放会分不清哪个复选框管哪一行 */
@@ -869,7 +1522,7 @@ function search() {
     align-items: center;
     gap: 8px;
     padding: 8px 6px 8px 0;
-    border-radius: 10px;
+    border-radius: var(--acg-r-md, 10px);
 }
 
 .groups > template + div,
@@ -881,13 +1534,7 @@ function search() {
     background: rgba(var(--v-theme-on-surface), .04);
 }
 
-/*
- * 复选框不许抢宽度。
- *
- * 它是 .v-selection-control，Vuetify 给的是 `flex: 1 0` —— 摆进一条 flex 行里，
- * 整行剩下的宽度全归它，字幕组名被推到行的中间去，看着像有人写了 text-align: center。
- * 多列的时候一格才 268px，没有剩余宽度可抢，这条一直藏着；改成一行一部番就露出来了。
- */
+/* 复选框不许抢宽度（.v-selection-control 默认 flex: 1 0） */
 .group > .v-checkbox-btn {
     flex: 0 0 auto;
 }
@@ -897,11 +1544,6 @@ function search() {
     min-width: 0;
 }
 
-/*
- * 组名这一行：名字可以被压窄到省略号，右边那颗「已订阅」不许被挤掉。
- * flex 项默认 min-width:auto，不给 0 的话长组名会把角标顶出可视区，
- * 而那正好是「订没订过」要看的那一格。
- */
 .group-title {
     display: flex;
     align-items: center;
@@ -912,7 +1554,7 @@ function search() {
 .group-name {
     flex: 0 1 auto;
     min-width: 0;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -925,7 +1567,7 @@ function search() {
 
 .group-sub {
     margin-top: 2px;
-    font-size: 11px;
+    font-size: 11.5px;
     color: rgba(var(--v-theme-on-surface), .62);
 }
 
@@ -943,7 +1585,6 @@ function search() {
     border-left: 2px solid rgba(var(--v-theme-primary), .3);
 }
 
-/* 行尾那两颗图标按钮（复制磁力 / 下载种子）之间要 8px，6px 挨得看不出是两颗 */
 .res-row {
     display: flex;
     align-items: center;
@@ -960,16 +1601,8 @@ function search() {
     min-width: 0;
 }
 
-/*
- * 种子名要看全，所以折行不省略。
- *
- * 原来是一行 + 省略号 —— 那是多列时代的将就：一格 268px，不截就把整张卡撑爆。
- * 现在一行一部番，横向有的是地方，剩下的问题只是这串字里不一定有空格可断，
- * 交给 overflow-wrap: anywhere 让它随处断。封两行：三行以上的名字是极少数，
- * 而每个组最多列 8 条，条条三行会把展开的那块拉得比屏幕还长。
- */
 .res-title {
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.4;
     overflow-wrap: anywhere;
     display: -webkit-box;
@@ -1002,9 +1635,79 @@ function search() {
 .basket {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 10px 16px;
     border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
     background: rgba(var(--v-theme-primary), .08);
+}
+
+@media (max-width: 599.98px) {
+    .toolbar {
+        padding: 0 14px 12px;
+        gap: 10px;
+    }
+
+    .tool-season {
+        flex: 1 1 130px;
+    }
+
+    .view-switch {
+        height: 46px;
+    }
+
+    .body {
+        padding: 12px 14px 16px;
+    }
+
+    .poster-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .poster-info {
+        padding: 8px 9px 9px;
+    }
+
+    .poster-title {
+        font-size: 13px;
+    }
+
+    .cover {
+        width: 54px;
+        height: 74px;
+    }
+
+    .detail-head {
+        padding: 14px 14px 12px;
+        gap: 12px;
+    }
+
+    .detail-body {
+        padding: 10px 14px 16px;
+    }
+
+    .res {
+        margin-left: 16px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .view-switch-thumb,
+    .view-switch-btn,
+    .view-fade-enter-active,
+    .view-fade-leave-active,
+    .poster-card,
+    .poster-img,
+    .poster-cue,
+    .grid > .tile,
+    .chev {
+        transition: none;
+    }
+
+    .poster-card:hover,
+    .poster-card:hover .poster-img {
+        transform: none;
+    }
 }
 </style>

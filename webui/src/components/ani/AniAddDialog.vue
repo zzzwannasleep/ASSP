@@ -3,6 +3,7 @@ import {computed, ref} from 'vue'
 import {useDisplay} from 'vuetify'
 import type {BgmInfo} from '@shared/types'
 import * as api from '@shared/api'
+import {proxyImage} from '@shared/http'
 import {useUiStore} from '@/stores/ui'
 import type {AniScreen} from '@/composables/useAniScreen'
 import SourceBrowserDialog from './SourceBrowserDialog.vue'
@@ -106,13 +107,45 @@ function parse() {
 }
 
 /* ── Bangumi 搜索：选中条目后后端直接给订阅对象，不经过 RSS ── */
+type BgmViewMode = 'poster' | 'list'
+const BGM_VIEW_MODE_KEY = 'ani-rss-bgm-view-mode'
+
+function loadBgmViewMode(): BgmViewMode {
+  try {
+    const saved = localStorage.getItem(BGM_VIEW_MODE_KEY)
+    if (saved === 'poster' || saved === 'list') return saved
+  } catch {
+    // 忽略存储读取异常
+  }
+  return mobile.value ? 'list' : 'poster'
+}
+
+const bgmViewMode = ref<BgmViewMode>(loadBgmViewMode())
+
+function setBgmViewMode(mode: BgmViewMode) {
+  bgmViewMode.value = mode
+  try {
+    localStorage.setItem(BGM_VIEW_MODE_KEY, mode)
+  } catch {
+    // 忽略存储写入异常
+  }
+}
+
 const bgmKeyword = ref('')
 const bgmResults = ref<BgmInfo[]>([])
+const brokenBgmCovers = ref<Record<string, boolean>>({})
+
+function bgmCoverOf(b: BgmInfo): string {
+  const raw = b.images?.large || b.images?.common || b.images?.medium || b.images?.grid || b.images?.small || ''
+  if (!raw) return ''
+  return __DEMO__ ? raw : proxyImage(raw)
+}
 
 async function searchBgm() {
   const k = bgmKeyword.value.trim()
   if (!k) return
   busy.value = true
+  brokenBgmCovers.value = {}
   try {
     bgmResults.value = await api.searchBgm(k)
     if (!bgmResults.value.length) ui.warn('没有搜到条目')
@@ -136,11 +169,12 @@ function reset() {
   otherBgmUrl.value = ''
   bgmKeyword.value = ''
   bgmResults.value = []
+  brokenBgmCovers.value = {}
 }
 </script>
 
 <template>
-  <v-dialog v-model="model" :fullscreen="mobile" max-width="760" scrollable @after-leave="reset">
+  <v-dialog v-model="model" :fullscreen="mobile" :max-width="mobile ? undefined : 960" scrollable @after-leave="reset">
     <v-card>
       <v-card-title class="d-flex align-center py-4">
         添加订阅
@@ -203,22 +237,119 @@ function reset() {
 
           <!-- ── Bangumi ── -->
           <v-tabs-window-item value="bgm">
-            <v-text-field v-model="bgmKeyword" append-inner-icon="mdi-magnify" label="番剧名称"
-                          persistent-hint hint="选中条目后由后端直接建订阅，不需要 RSS 地址"
-                          @click:append-inner="searchBgm" @keyup.enter="searchBgm"/>
-            <v-list v-if="bgmResults.length" class="mt-4 rounded-lg" density="comfortable" lines="two">
-              <v-list-item v-for="b in bgmResults" :key="b.id" :subtitle="[b.date, b.name].filter(Boolean).join(' · ')"
-                           :title="b.nameCn || b.name" class="mb-1 rounded-lg" @click="pickBgm(b)">
-                <template #prepend>
-                  <v-avatar class="mr-3" rounded size="44">
-                    <v-img :src="b.images?.grid || b.images?.small"/>
-                  </v-avatar>
-                </template>
-                <template #append>
-                  <v-icon icon="mdi-chevron-right" size="small"/>
-                </template>
-              </v-list-item>
-            </v-list>
+            <div class="bgm-toolbar">
+              <v-text-field
+                  v-model="bgmKeyword"
+                  append-inner-icon="mdi-magnify"
+                  class="bgm-search"
+                  hint="选中条目后由后端直接建订阅，不需要 RSS 地址"
+                  label="番剧名称"
+                  persistent-hint
+                  @click:append-inner="searchBgm"
+                  @keyup.enter="searchBgm"/>
+              <div aria-label="视图模式" class="bgm-view-switch" role="group">
+                <span
+                    :class="{'is-list': bgmViewMode === 'list'}"
+                    aria-hidden="true"
+                    class="bgm-view-thumb"
+                />
+                <button
+                    :aria-pressed="bgmViewMode === 'poster'"
+                    :class="{'is-active': bgmViewMode === 'poster'}"
+                    aria-label="海报墙模式"
+                    class="bgm-view-btn"
+                    type="button"
+                    @click="setBgmViewMode('poster')"
+                >
+                  <v-icon icon="mdi-view-grid-outline" size="18"/>
+                  <span>海报墙</span>
+                </button>
+                <button
+                    :aria-pressed="bgmViewMode === 'list'"
+                    :class="{'is-active': bgmViewMode === 'list'}"
+                    aria-label="列表模式"
+                    class="bgm-view-btn"
+                    type="button"
+                    @click="setBgmViewMode('list')"
+                >
+                  <v-icon icon="mdi-view-list-outline" size="18"/>
+                  <span>列表</span>
+                </button>
+              </div>
+            </div>
+
+            <Transition v-if="bgmResults.length" mode="out-in" name="bgm-view-fade">
+              <!-- 海报墙模式 -->
+              <div v-if="bgmViewMode === 'poster'" key="poster" class="bgm-poster-grid">
+              <button
+                  v-for="b in bgmResults"
+                  :key="b.id"
+                  class="bgm-poster-card"
+                  type="button"
+                  @click="pickBgm(b)">
+                <div class="bgm-poster-media">
+                  <img
+                      v-if="bgmCoverOf(b) && !brokenBgmCovers[String(b.id)]"
+                      :alt="b.nameCn || b.name || ''"
+                      :src="bgmCoverOf(b)"
+                      class="bgm-poster-img"
+                      decoding="async"
+                      loading="lazy"
+                      @error="brokenBgmCovers[String(b.id)] = true"/>
+                  <div v-else class="bgm-poster-ph">
+                    <v-icon icon="mdi-television-classic" size="32"/>
+                  </div>
+                  <span v-if="b.rating?.score" class="bgm-poster-score">
+                    ★ {{ b.rating.score.toFixed(1) }}
+                  </span>
+                </div>
+                <div class="bgm-poster-info">
+                  <div :title="b.nameCn || b.name" class="bgm-poster-title">
+                    {{ b.nameCn || b.name }}
+                  </div>
+                  <div v-if="b.nameCn && b.name && b.name !== b.nameCn" :title="b.name" class="bgm-poster-orig">
+                    {{ b.name }}
+                  </div>
+                  <div v-if="b.date" class="bgm-poster-date">{{ b.date }}</div>
+                </div>
+              </button>
+            </div>
+
+              <!-- 列表模式 -->
+              <div v-else key="list" class="bgm-list">
+              <button
+                  v-for="b in bgmResults"
+                  :key="b.id"
+                  class="bgm-list-item"
+                  type="button"
+                  @click="pickBgm(b)">
+                <div class="bgm-list-cover">
+                  <img
+                      v-if="bgmCoverOf(b) && !brokenBgmCovers[String(b.id)]"
+                      :alt="b.nameCn || b.name || ''"
+                      :src="bgmCoverOf(b)"
+                      class="bgm-list-cover-img"
+                      decoding="async"
+                      loading="lazy"
+                      @error="brokenBgmCovers[String(b.id)] = true"/>
+                  <div v-else class="bgm-poster-ph">
+                    <v-icon icon="mdi-television-classic" size="20"/>
+                  </div>
+                </div>
+                <div class="bgm-list-meta">
+                  <div class="bgm-list-title">{{ b.nameCn || b.name }}</div>
+                  <div v-if="b.nameCn && b.name && b.name !== b.nameCn" class="bgm-list-orig">
+                    {{ b.name }}
+                  </div>
+                  <div v-if="b.date || b.rating?.score" class="bgm-list-sub">
+                    <span v-if="b.rating?.score" class="bgm-list-score">★ {{ b.rating.score.toFixed(1) }}</span>
+                    <span v-if="b.date">{{ b.date }}</span>
+                  </div>
+                </div>
+                <v-icon class="bgm-list-chev" icon="mdi-chevron-right" size="20"/>
+              </button>
+            </div>
+            </Transition>
           </v-tabs-window-item>
         </v-tabs-window>
 
@@ -230,10 +361,10 @@ function reset() {
   </v-dialog>
 
   <!--
-    浏览番剧列表：单条「添加」和勾一篮子「下一步」都从这里出去，
-    真正入库在「确认订阅信息」那个队列弹窗里逐条过。
+    浏览番剧列表：按需挂载，点开「浏览 ... 番剧列表」前不预热挂载整套浏览器组件；
+    单条「添加」和勾一篮子「下一步」都从这里出去，真正入库在「确认订阅信息」那个队列弹窗里逐条过。
   -->
-  <SourceBrowserDialog v-model="browsing" :source="browseSource"
+  <SourceBrowserDialog v-if="browsing" v-model="browsing" :source="browseSource"
                        @pick="onPicked" @pick-many="onPickedMany"/>
 </template>
 
@@ -305,5 +436,351 @@ function reset() {
     flex: 1 1 auto;
     height: 1px;
     background: rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* ── Bangumi 搜索工具条 + 海报墙 / 列表双视图 ── */
+.bgm-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.bgm-search {
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.bgm-view-switch {
+    position: relative;
+    flex: 0 0 auto;
+    display: inline-grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+    height: 48px;
+    padding: 3px;
+    border-radius: var(--acg-r-md, 10px);
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    background: rgba(var(--v-theme-on-surface), .04);
+    isolation: isolate;
+}
+
+.bgm-view-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    z-index: 0;
+    width: calc(50% - 3px);
+    border-radius: calc(var(--acg-r-md, 10px) - 2px);
+    background: linear-gradient(
+        180deg,
+        rgba(var(--v-theme-primary), .22) 0%,
+        rgba(var(--v-theme-primary), .13) 100%
+    );
+    border: 1px solid rgba(var(--v-theme-primary), .42);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, .2),
+        0 2px 8px rgba(var(--v-theme-primary), .18);
+    pointer-events: none;
+    transform: translate3d(0, 0, 0);
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+}
+
+.bgm-view-thumb.is-list {
+    transform: translate3d(100%, 0, 0);
+}
+
+.bgm-view-btn {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: calc(var(--acg-r-md, 10px) - 2px);
+    background: transparent;
+    color: rgba(var(--v-theme-on-surface), .74);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bgm-view-btn:hover:not(.is-active) {
+    color: rgb(var(--v-theme-on-surface));
+}
+
+.bgm-view-btn:active {
+    transform: scale(0.96);
+}
+
+.bgm-view-btn.is-active {
+    color: rgb(var(--v-theme-primary));
+}
+
+.bgm-view-btn:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: -2px;
+}
+
+.bgm-view-fade-enter-active,
+.bgm-view-fade-leave-active {
+    transition:
+        opacity 160ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bgm-view-fade-enter-from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+}
+
+.bgm-view-fade-leave-to {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+}
+
+.bgm-poster-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 14px;
+    margin-top: 16px;
+}
+
+.bgm-poster-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    padding: 0;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: var(--acg-r-lg, 14px);
+    background: rgba(var(--v-theme-on-surface), .025);
+    color: inherit;
+    text-align: left;
+    overflow: hidden;
+    cursor: pointer;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 280px;
+    transition:
+        transform var(--m-dur, 200ms) var(--m-ease, ease),
+        border-color var(--m-dur, 200ms) var(--m-ease, ease);
+}
+
+.bgm-poster-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    background: rgba(var(--v-theme-on-surface), .07);
+}
+
+.bgm-poster-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform var(--m-dur, 220ms) var(--m-ease, ease);
+}
+
+.bgm-poster-ph {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: rgba(var(--v-theme-on-surface), .36);
+}
+
+.bgm-poster-score {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    z-index: 1;
+    padding: 2px 7px;
+    border-radius: var(--acg-r-sm, 6px);
+    background: rgba(11, 16, 28, .82);
+    color: #fbbf24;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+}
+
+.bgm-poster-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 9px 10px 10px;
+}
+
+.bgm-poster-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+.bgm-poster-orig {
+    font-size: 11px;
+    line-height: 1.3;
+    color: rgba(var(--v-theme-on-surface), .56);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bgm-poster-date {
+    margin-top: 2px;
+    font-size: 11px;
+    color: rgba(var(--v-theme-on-surface), .62);
+}
+
+@media (hover: hover) {
+    .bgm-poster-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(var(--v-theme-primary), .55);
+    }
+
+    .bgm-poster-card:hover .bgm-poster-img {
+        transform: scale(1.04);
+    }
+}
+
+.bgm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+.bgm-list-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 9px 12px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: var(--acg-r-lg, 14px);
+    background: rgba(var(--v-theme-on-surface), .02);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+        border-color var(--m-dur, 180ms) var(--m-ease, ease),
+        background-color var(--m-dur, 180ms) var(--m-ease, ease);
+}
+
+.bgm-list-item:hover {
+    border-color: rgba(var(--v-theme-primary), .5);
+    background: rgba(var(--v-theme-on-surface), .05);
+}
+
+.bgm-list-cover {
+    flex: 0 0 auto;
+    width: 48px;
+    height: 66px;
+    border-radius: var(--acg-r-md, 10px);
+    overflow: hidden;
+    background: rgba(var(--v-theme-on-surface), .07);
+}
+
+.bgm-list-cover-img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.bgm-list-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.bgm-list-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+.bgm-list-orig {
+    font-size: 11.5px;
+    color: rgba(var(--v-theme-on-surface), .56);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bgm-list-sub {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 2px;
+    font-size: 11.5px;
+    color: rgba(var(--v-theme-on-surface), .62);
+}
+
+.bgm-list-score {
+    color: rgb(var(--v-theme-warning));
+    font-weight: 600;
+}
+
+.bgm-list-chev {
+    flex: 0 0 auto;
+    color: rgba(var(--v-theme-on-surface), .48);
+}
+
+@media (max-width: 599.98px) {
+    .pane {
+        padding: 16px 14px 20px;
+    }
+
+    .bgm-view-switch {
+        height: 46px;
+    }
+
+    .bgm-poster-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bgm-view-thumb,
+    .bgm-view-btn,
+    .bgm-view-fade-enter-active,
+    .bgm-view-fade-leave-active,
+    .bgm-poster-card,
+    .bgm-poster-img,
+    .bgm-list-item {
+        transition: none;
+    }
+
+    .bgm-poster-card:hover,
+    .bgm-poster-card:hover .bgm-poster-img {
+        transform: none;
+    }
 }
 </style>

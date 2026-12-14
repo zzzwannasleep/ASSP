@@ -13,7 +13,8 @@
     "test:themes": "node --experimental-strip-types shared/themes/apply.test.ts",
     "test:api": "node --experimental-strip-types shared/http.test.ts",
     "test:md": "node --experimental-strip-types shared/markdown.test.ts",
-    "test": "node --run test:themes && node --run test:api && node --run test:md && node --run test:players && node --run test:github && node --run test:logs",
+    "test": "node --run test:themes && node --run test:api && node --run test:md && node --run test:players && node --run test:github && node --run test:logs && node --run test:device",
+    "test:device": "node --experimental-strip-types shared/device.test.ts",
     "test:players": "node --experimental-strip-types shared/externalPlayers.test.ts",
     "test:github": "node --experimental-strip-types shared/github.test.ts",
     "test:logs": "node --experimental-strip-types shared/logs.test.ts",
@@ -23,7 +24,8 @@
     "test:layout": "node shared/tools/dialog-layout.mjs",
     "test:preview": "node shared/tools/preview-fit.mjs",
     "audit:themes": "node shared/tools/theme-selector-audit.mjs",
-    "test:lift": "node shared/tools/lift-audit.mjs"
+    "test:lift": "node shared/tools/lift-audit.mjs",
+    "test:perf": "node shared/tools/perf-audit.mjs"
   },
   "dependencies": {
     "@mdi/js": "^7.4.47",

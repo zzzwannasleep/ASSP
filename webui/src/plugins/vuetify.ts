@@ -5,6 +5,7 @@ import {aliases} from 'vuetify/iconsets/mdi'
 import {zhHans} from 'vuetify/locale'
 import {mdi as svgSet} from 'vuetify/iconsets/mdi-svg'
 import PATHS from 'virtual:mdi-paths'
+import {isMobileDevice} from '@shared/device'
 import {dark, defaults, light} from '@preset/defaults'
 
 /**
@@ -93,7 +94,21 @@ export function fillForeground<T extends ThemeDefinition>(t: T): T {
 const readable = (t: ThemeDefinition): ThemeDefinition =>
     fillForeground({...t, variables: {...t.variables, ...EMPHASIS}})
 
+/*
+ * 按 UA + 触控特征决定 PC / 移动端布局，而非仅看视口宽度。
+ * 这样在 PC 上开启系统 DPI 缩放、浏览器缩放网页或半屏窗口时，
+ * useDisplay().mobile 始终为 false，不会意外跳进移动端底部导航和全屏弹窗。
+ */
+const mobileDevice = isMobileDevice()
+if (typeof document !== 'undefined') {
+    document.documentElement.dataset.aniDevice = mobileDevice ? 'mobile' : 'desktop'
+}
+
 export default createVuetify({
+    display: {
+        mobileBreakpoint: mobileDevice ? 99999 : 0,
+    },
+
     icons: {defaultSet: 'mdi', aliases, sets: {mdi: named}},
 
     /* 组件自带的那些文案（数据表分页的「Items per page」「1-5 of 5」、

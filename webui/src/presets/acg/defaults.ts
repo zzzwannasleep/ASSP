@@ -2,39 +2,54 @@ import type {ThemeDefinition} from 'vuetify'
 import './preset.css'
 
 /**
- * 壁纸打底的界面，所有面板都得半透明 —— 不透的话壁纸只剩四条边，白铺了。
- * 透明度本身由主题的 --ani-surface-alpha 控制，这里只管形状和密度。
+ * 二次元（ACG）预设配色与组件默认值。
+ *
+ * 色彩基调：清透天空靛蓝 + 高透磨砂玻璃。
+ * 浅色模式下呈现清亮通透的冰玻质感；深色模式下呈现静谧深空玻璃与柔和微光高光边。
  */
 export const light: ThemeDefinition = {
     dark: false,
     colors: {
-        background: '#e9eefb', surface: '#ffffff', 'surface-variant': '#dde5f6',
-        primary: '#2657bf', secondary: '#525e77', success: '#2f6849',
-        warning: '#795714', error: '#b12424', info: '#525e77',
+        background: '#eef2ff',
+        surface: '#ffffff',
+        'surface-variant': '#e5ecfa',
+        primary: '#4668e6',
+        secondary: '#5b6789',
+        success: '#1e8e5a',
+        warning: '#b86e00',
+        error: '#d63348',
+        info: '#2b7de9',
     },
 }
 
 export const dark: ThemeDefinition = {
     dark: true,
     colors: {
-        background: '#0f1420', surface: '#18202e', 'surface-variant': '#232c3d',
-        primary: '#7fa9ff', secondary: '#9aa8bf', success: '#66c894',
-        warning: '#e8b955', error: '#ef8181', info: '#9aa8bf',
+        background: '#0b101c',
+        surface: '#131b2c',
+        'surface-variant': '#1d2840',
+        primary: '#7ea6ff',
+        secondary: '#9aaad0',
+        success: '#4fd196',
+        warning: '#f2be5c',
+        error: '#ff7a85',
+        info: '#6cb6ff',
+        'on-primary': '#0c1c45',
+        'on-success': '#0c3522',
+        'on-warning': '#422c04',
+        'on-info': '#082545',
     },
 }
 
 export const defaults = {
-    VTextField: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true, rounded: 'pill'},
-    /* VCombobox / VFileInput 跟着 VTextField 走。
-       不写的话它们用的是 Vuetify 的出厂默认 variant: 'filled' —— 于是「匹配」「排除」
-       这几栏在任何一款界面里都是同一副填充底 + 悬停变色的样子，
-       跟旁边所有输入框都不一样，还平白多出一层 hover 底色。 */
-    VCombobox: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true, rounded: 'pill'},
-    VFileInput: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true, rounded: 'pill'},
-    VSelect: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true, rounded: 'pill'},
+    /* 表单控件统一走 solo-filled + flat；圆角完全由 preset.css 的 14px / 10px / 6px 三级圆角体系控制，
+       不在此处注入 rounded-* 工具类（带 !important），避免胶囊/圆角冲突。 */
+    VTextField: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
+    VCombobox: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
+    VFileInput: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
+    VSelect: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
     VTextarea: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
-    VNumberInput: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const},
-    VBtn: {variant: 'flat' as const, rounded: 'pill'},
-    VCard: {rounded: 'lg'},
-    VChip: {rounded: 'pill'},
+    VNumberInput: {variant: 'solo-filled' as const, density: 'comfortable' as const, hideDetails: 'auto' as const, flat: true},
+    VBtn: {variant: 'flat' as const},
+    VTab: {},
 }

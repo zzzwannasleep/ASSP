@@ -1,7 +1,8 @@
 import {
-    ABOUT, CONFIG, demoPluginSource, EMBY_VIEWS, listAni, LOGS,
+    ABOUT, ANI_LIST, CONFIG, demoPluginSource, EMBY_VIEWS, listAni, LOGS,
     playList, previewAni, rssSourceList, sourceGroups, TG_CHATS, TORRENTS, WEBUI_ABOUT,
 } from './data'
+import BANGUMI from './bangumi.json'
 
 /**
  * 演示模式：把 fetch 换成一个只认识 api/ 的假服务端。
@@ -118,14 +119,92 @@ export function installDemo(): void {
             case 'api/getCollectionSubgroup':
                 return ok('桜都字幕组')
             /* 番剧浏览器：统一 RSS 数据源接口（mikan / anibt / ag）。
-               不给假数据的话，演示站里按星期浏览面板永远是空的 */
+               支持关键词搜索（兼容 Mikan 的 `id: 12345` 精确检索）与季度切换。 */
             case 'api/rssSource/list': {
                 const body = JSON.parse(String(init?.body ?? '{}'))
-                return ok(rssSourceList(body.source))
+                const catalog = rssSourceList(body.source)
+                const rawText = String(body.text || '').trim()
+                const rawSeason = String(body.season || '').trim()
+
+                if (rawSeason && catalog.seasons?.length) {
+                    catalog.currentSeason = rawSeason
+                    catalog.seasons = catalog.seasons.map(s => ({
+                        ...s,
+                        selected: s.value === rawSeason,
+                    }))
+                }
+
+                if (rawText) {
+                    const idMatch = /^id:\s*(\d+)$/i.exec(rawText)
+                    const kw = rawText.toLowerCase()
+                    const jpMap = new Map(BANGUMI.map(b => [String(b.id), (b.jp || '').toLowerCase()]))
+                    catalog.weeks = catalog.weeks
+                        .map(w => ({
+                            ...w,
+                            items: w.items.filter(it => {
+                                if (idMatch) {
+                                    return it.bgmId === idMatch[1]
+                                        || it.id.endsWith(`/${idMatch[1]}`)
+                                        || it.id === idMatch[1]
+                                }
+                                const jp = jpMap.get(it.bgmId) || ''
+                                return it.title.toLowerCase().includes(kw) || jp.includes(kw)
+                            }),
+                        }))
+                        .filter(w => w.items.length > 0)
+                    catalog.totalItem = catalog.weeks.reduce((sum, w) => sum + w.items.length, 0)
+                }
+
+                return ok(catalog)
             }
             case 'api/rssSource/groups': {
                 const body = JSON.parse(String(init?.body ?? '{}'))
                 return ok(sourceGroups(body.source, body.id ?? ''))
+            }
+            /* Bangumi 搜索：从内置当季番剧表按中/日文标题匹配，空词或泛词返回高分当季番 */
+            case 'api/searchBgm': {
+                const sp = new URL(url, 'http://localhost').searchParams
+                const rawName = (sp.get('name') || '').trim()
+                const kw = rawName.toLowerCase()
+                const generic = !kw || /^(20\d{2}|新番|番剧|动画|动漫|anime|demo|测试|all|全部)$/.test(kw)
+                const matched = generic
+                    ? [...BANGUMI].sort((a, b) => (b.score || 0) - (a.score || 0)).slice(0, 24)
+                    : BANGUMI.filter(b =>
+                        b.title.toLowerCase().includes(kw) || (b.jp || '').toLowerCase().includes(kw),
+                    ).slice(0, 24)
+                const aniById = new Map(ANI_LIST.map(a => [String(a.id), a]))
+                const year = new Date().getFullYear()
+                return ok(matched.map((b, idx) => {
+                    const ani = aniById.get(String(b.id))
+                    const date = ani?.releaseDate || `${year}-04-${String((idx % 28) + 1).padStart(2, '0')}`
+                    return {
+                        id: String(b.id),
+                        url: `https://bgm.tv/subject/${b.id}`,
+                        name: b.jp || b.title,
+                        nameCn: b.title,
+                        eps: ani?.totalEpisodeNumber || b.eps || 12,
+                        date,
+                        images: {
+                            large: b.cover,
+                            medium: b.cover,
+                            common: b.cover,
+                            grid: b.cover,
+                            small: b.cover,
+                        },
+                        rating: {
+                            score: b.score || 0,
+                        },
+                    }
+                }))
+            }
+            /* Bangumi 选中条目直出新建订阅对象，交给 AniBatchDialog 确认 */
+            case 'api/getAniBySubjectId': {
+                const sp = new URL(url, 'http://localhost').searchParams
+                const subjectId = (sp.get('id') || '').trim()
+                const found = ANI_LIST.find(a => String(a.id) === subjectId) || ANI_LIST[0]
+                const base = {...found}
+                delete base.id
+                return ok(base)
             }
             case 'api/getThemoviedbGroup':
                 // 剧集组挑错了整季集数会错位，演示里给三种典型分法看得出区别

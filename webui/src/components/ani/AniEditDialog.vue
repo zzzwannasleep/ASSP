@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {useDisplay} from 'vuetify'
 import {VDialog} from 'vuetify/components/VDialog'
 import {VCard} from 'vuetify/components/VCard'
@@ -44,10 +44,75 @@ const saving = ref(false)
 /** 勾上后后端会把已下载的文件一并移动到新路径，是破坏性操作，默认关 */
 const move = ref(false)
 
+/*
+ * 渐进挂载：首帧先挂载弹窗壳、标题栏、标签页、首屏主字段与底部操作栏，
+ * 折叠线以下的较重控件（主 RSS / 匹配与排除 Combobox / 底部开关）延至两帧后挂载，
+ * 显著压低点击卡片弹框的首帧布局耗时；embedded 模式下直接同步挂载。
+ * form 数据在 setup 阶段已完整深拷贝，首帧立刻点保存数据完全不受影响。
+ */
+const extraReady = ref(Boolean(props.embedded))
+const visitedTabs = ref<Record<string, boolean>>({basic: true})
+watch(tab, v => {
+  visitedTabs.value[v] = true
+  if (!extraReady.value) extraReady.value = true
+})
+
+let deferRaf1 = 0
+let deferRaf2 = 0
+let deferTimer: ReturnType<typeof setTimeout> | null = null
+
+onMounted(() => {
+  if (extraReady.value) return
+  deferRaf1 = requestAnimationFrame(() => {
+    deferRaf1 = 0
+    deferRaf2 = requestAnimationFrame(() => {
+      deferRaf2 = 0
+      /* 在弹窗 300ms 渐显过渡中段补齐下半部分表单，兼顾点击首帧极速响应与肉眼无感呈现 */
+      deferTimer = setTimeout(() => {
+        deferTimer = null
+        extraReady.value = true
+      }, 100)
+    })
+  })
+})
+
+onBeforeUnmount(() => {
+  if (deferRaf1) cancelAnimationFrame(deferRaf1)
+  if (deferRaf2) cancelAnimationFrame(deferRaf2)
+  if (deferTimer !== null) clearTimeout(deferTimer)
+})
+
+/* 「其他」下拉菜单按需挂载，避免弹窗打开首帧预先实例化 VMenu / VOverlay */
+const moreMenuBtn = ref<HTMLElement | null>(null)
+const moreMenuLoaded = ref(false)
+const moreMenuOpen = ref(false)
+function toggleMoreMenu() {
+  if (!moreMenuLoaded.value) {
+    moreMenuLoaded.value = true
+    void nextTick(() => {
+      moreMenuOpen.value = true
+    })
+    return
+  }
+  moreMenuOpen.value = !moreMenuOpen.value
+}
+
 const dialog = ref(true)
+let closed = false
+function emitCloseOnce() {
+  if (closed) return
+  closed = true
+  emit('close')
+}
 function close() {
   dialog.value = false
-  emit('close')
+  emitCloseOnce()
+}
+function onDialogUpdate(v: boolean) {
+  dialog.value = v
+}
+function onAfterLeave() {
+  if (!props.embedded) emitCloseOnce()
 }
 
 const confirmMove = ref(false)
@@ -101,6 +166,7 @@ const SOURCES: {id: SourceId; name: string; icon: string}[] = [
 ]
 
 const browsing = ref(false)
+const browserMounted = ref(false)
 const browseSource = ref<SourceId>('mikan')
 /** 挑回来的 RSS 是换主源，还是追加成一条备用源 */
 const browseTarget = ref<'main' | 'standby'>('main')
@@ -108,7 +174,14 @@ const browseTarget = ref<'main' | 'standby'>('main')
 function browse(id: SourceId, target: 'main' | 'standby' = 'main') {
   browseSource.value = id
   browseTarget.value = target
-  browsing.value = true
+  if (!browserMounted.value) {
+    browserMounted.value = true
+    void nextTick(() => {
+      browsing.value = true
+    })
+  } else {
+    browsing.value = true
+  }
 }
 
 /**
@@ -351,12 +424,12 @@ async function fillDownloadPath() {
   -->
   <component
       :is="embedded ? 'div' : VDialog"
-      v-bind="embedded ? {} : {modelValue: dialog, fullscreen: mobile, maxWidth: 820, scrollable: true}"
+      v-bind="embedded ? {} : {modelValue: dialog, fullscreen: mobile, maxWidth: 820, scrollable: true, scrollStrategy: 'none', contentClass: 'ani-edit-overlay', onAfterLeave}"
       :class="embedded ? 'ani-form-embedded' : undefined"
-      @update:model-value="(v: boolean) => (dialog = v)"
+      @update:model-value="onDialogUpdate"
   >
     <!-- 嵌进批量弹窗时不再套一层 v-card：那是卡里套卡，两层底色两道边（同样要显式 import） -->
-    <component :is="embedded ? 'div' : VCard">
+    <component :is="embedded ? 'div' : VCard" :class="embedded ? undefined : 'ani-edit-card'">
       <v-card-title v-if="!embedded" class="d-flex align-center">
         <span class="text-truncate">{{ isNew ? '确认订阅信息' : '编辑订阅' }}</span>
         <v-spacer/>
@@ -386,7 +459,7 @@ async function fillDownloadPath() {
         min-height 是给宽屏的：三页内容长短不一，不兜个下限的话切标签时弹窗会跳一下。
         全屏时不能要 —— 屏幕矮的手机上 440 撑得整张卡溢出，标题和标签条跟着滚走。
       -->
-      <v-card-text :style="mobile ? undefined : `min-height: ${embedded ? 320 : 440}px`">
+      <v-card-text class="ani-edit-body" :style="mobile ? undefined : `min-height: ${embedded ? 320 : 440}px`">
         <v-tabs-window v-model="tab">
           <!-- ══ 基本 ══ -->
           <v-tabs-window-item value="basic" :transition="false" :reverse-transition="false">
@@ -437,77 +510,80 @@ async function fillDownloadPath() {
                 </v-text-field>
               </v-col>
 
-              <v-col cols="12" md="8">
-                <!--
-                  BgmUrl 旁边那颗「打开」是上游 3.2.39（0939108「增加 BgmUrl 按钮」）加的。
-                  这一栏最容易填错 —— 条目 id 差一位就是另一部番，评分和刮削全跟着错，
-                  而光看一串 https://bgm.tv/subject/12345 是认不出来的，得打开看一眼。
-                -->
-                <v-text-field v-model="form.bgmUrl" label="BgmUrl" placeholder="https://bgm.tv/subject/12345">
-                  <template v-if="form.bgmUrl" #append>
-                    <v-btn :href="form.bgmUrl" icon="mdi-open-in-new" rel="noopener" size="small"
-                           target="_blank" title="在 Bangumi 打开" variant="tonal"/>
-                  </template>
-                </v-text-field>
-              </v-col>
-              <v-col cols="12" md="4">
-                <!-- 字幕组名是可以改的：RSS 解析猜错时这一栏没法改，卡片上就一直挂着
-                     「未知字幕组」，重命名模板里的 ${subgroup} 也跟着错 -->
-                <v-text-field v-model="form.subgroup" label="字幕组" placeholder="未知字幕组"/>
-              </v-col>
-              <v-col cols="12">
-                <v-textarea v-model="form.url" auto-grow label="主 RSS" rows="2"/>
-                <!--
-                  换字幕组的入口。上游主 RSS 底下就挂着这三颗，
-                  少了它们，想换个组只能自己上网站找 RSS 粘回来 —— 比上游还退一步。
-                  点开是带着这条订阅定位过去的，不用重新搜番名。
-                -->
-                <div class="d-flex flex-wrap align-center ga-2 mt-2">
-                  <span class="text-caption text-medium-emphasis mr-1">换字幕组：</span>
-                  <v-btn v-for="src in SOURCES" :key="src.id" :prepend-icon="src.icon"
-                         size="small" variant="tonal" @click="browse(src.id)">
-                    {{ src.name }}
-                  </v-btn>
-                </div>
-              </v-col>
+              <template v-if="extraReady">
+                <v-col cols="12" md="8">
+                  <!--
+                    BgmUrl 旁边那颗「打开」是上游 3.2.39（0939108「增加 BgmUrl 按钮」）加的。
+                    这一栏最容易填错 —— 条目 id 差一位就是另一部番，评分和刮削全跟着错，
+                    而光看一串 https://bgm.tv/subject/12345 是认不出来的，得打开看一眼。
+                  -->
+                  <v-text-field v-model="form.bgmUrl" label="BgmUrl" placeholder="https://bgm.tv/subject/12345">
+                    <template v-if="form.bgmUrl" #append>
+                      <v-btn :href="form.bgmUrl" icon="mdi-open-in-new" rel="noopener" size="small"
+                             target="_blank" title="在 Bangumi 打开" variant="tonal"/>
+                    </template>
+                  </v-text-field>
+                </v-col>
+                <v-col cols="12" md="4">
+                  <!-- 字幕组名是可以改的：RSS 解析猜错时这一栏没法改，卡片上就一直挂着
+                       「未知字幕组」，重命名模板里的 ${subgroup} 也跟着错 -->
+                  <v-text-field v-model="form.subgroup" label="字幕组" placeholder="未知字幕组"/>
+                </v-col>
+                <v-col cols="12">
+                  <v-textarea v-model="form.url" label="主 RSS" rows="2"/>
+                  <!--
+                    换字幕组的入口。上游主 RSS 底下就挂着这三颗，
+                    少了它们，想换个组只能自己上网站找 RSS 粘回来 —— 比上游还退一步。
+                    点开是带着这条订阅定位过去的，不用重新搜番名。
+                  -->
+                  <div class="d-flex flex-wrap align-center ga-2 mt-2">
+                    <span class="text-caption text-medium-emphasis mr-1">换字幕组：</span>
+                    <v-btn v-for="src in SOURCES" :key="src.id" :prepend-icon="src.icon"
+                           size="small" variant="tonal" @click="browse(src.id)">
+                      {{ src.name }}
+                    </v-btn>
+                  </div>
+                </v-col>
 
-              <v-col cols="6" md="3">
-                <v-text-field v-model="form.releaseDate" label="日期" placeholder="yyyy-MM-dd"/>
-              </v-col>
-              <!-- 剧场版没有「季」和「集数偏移」，上游这两栏在 ova 下是禁用的 -->
-              <v-col cols="6" md="3">
-                <v-text-field v-model.number="form.season" :disabled="form.ova" label="季" type="number"/>
-              </v-col>
-              <v-col cols="6" md="3">
-                <v-text-field v-model.number="form.offset" :disabled="form.ova" label="集数偏移" type="number"/>
-              </v-col>
-              <v-col cols="6" md="3">
-                <v-text-field v-model.number="form.totalEpisodeNumber" label="总集数" type="number"/>
-              </v-col>
+                <v-col cols="6" md="3">
+                  <v-text-field v-model="form.releaseDate" label="日期" placeholder="yyyy-MM-dd"/>
+                </v-col>
+                <!-- 剧场版没有「季」和「集数偏移」，上游这两栏在 ova 下是禁用的 -->
+                <v-col cols="6" md="3">
+                  <v-text-field v-model.number="form.season" :disabled="form.ova" label="季" type="number"/>
+                </v-col>
+                <v-col cols="6" md="3">
+                  <v-text-field v-model.number="form.offset" :disabled="form.ova" label="集数偏移" type="number"/>
+                </v-col>
+                <v-col cols="6" md="3">
+                  <v-text-field v-model.number="form.totalEpisodeNumber" label="总集数" type="number"/>
+                </v-col>
 
-              <v-col cols="12" md="6">
-                <StringListField v-model="form.match"
-                                 :doc="{text: '正则语法', href: 'https://www.runoob.com/regexp/regexp-syntax.html'}"
-                                 label="匹配"/>
-              </v-col>
-              <v-col cols="12" md="6">
-                <StringListField v-model="form.exclude"
-                                 :doc="{text: '正则语法', href: 'https://www.runoob.com/regexp/regexp-syntax.html'}"
-                                 import-key="exclude" label="排除"/>
-              </v-col>
+                <v-col cols="12" md="6">
+                  <StringListField v-model="form.match"
+                                   :doc="{text: '正则语法', href: 'https://www.runoob.com/regexp/regexp-syntax.html'}"
+                                   label="匹配"/>
+                </v-col>
+                <v-col cols="12" md="6">
+                  <StringListField v-model="form.exclude"
+                                   :doc="{text: '正则语法', href: 'https://www.runoob.com/regexp/regexp-syntax.html'}"
+                                   import-key="exclude" label="排除"/>
+                </v-col>
 
-              <v-col cols="12">
-                <div class="d-flex flex-wrap ga-6 mt-1">
-                  <v-switch v-model="form.globalExclude" color="primary" hide-details label="全局排除"/>
-                  <v-switch v-model="form.ova" color="primary" hide-details label="剧场版"/>
-                  <v-switch v-model="form.enable" color="primary" hide-details label="启用"/>
-                </div>
-              </v-col>
+                <v-col cols="12">
+                  <div class="d-flex flex-wrap ga-6 mt-1">
+                    <v-switch v-model="form.globalExclude" color="primary" hide-details label="全局排除"/>
+                    <v-switch v-model="form.ova" color="primary" hide-details label="剧场版"/>
+                    <v-switch v-model="form.enable" color="primary" hide-details label="启用"/>
+                  </div>
+                </v-col>
+              </template>
             </v-row>
           </v-tabs-window-item>
 
           <!-- ══ 备用 RSS ══ -->
           <v-tabs-window-item value="standby" :transition="false" :reverse-transition="false">
+            <template v-if="visitedTabs.standby">
             <!-- 主源抽了或字幕组咕了才会走到备用源，全局开关关着的话这一栏配了也不生效 -->
             <v-alert v-if="config.loaded && !config.config.standbyRss" class="mb-3" density="compact"
                      icon="mdi-alert-outline" type="warning" variant="tonal">
@@ -543,11 +619,12 @@ async function fillDownloadPath() {
               <v-btn color="error" density="comfortable" icon="mdi-close" size="small" title="删除"
                      variant="text" @click="form.standbyRssList!.splice(i, 1)"/>
             </div>
+            </template>
           </v-tabs-window-item>
 
           <!-- ══ 自定义 ══ -->
           <v-tabs-window-item value="custom" :transition="false" :reverse-transition="false">
-            <v-expansion-panels multiple variant="accordion">
+            <v-expansion-panels v-if="visitedTabs.custom" multiple variant="accordion">
               <v-expansion-panel title="自定义集数规则">
                 <template #text>
                   <v-switch v-model="form.customEpisode" color="primary" hide-details label="启用" class="mb-2"/>
@@ -624,7 +701,7 @@ async function fillDownloadPath() {
 
           <!-- ══ 其它 ══ -->
           <v-tabs-window-item value="other" :transition="false" :reverse-transition="false">
-            <v-list class="py-0" density="comfortable">
+            <v-list v-if="visitedTabs.other" class="py-0" density="comfortable">
               <v-list-item title="遗漏检测" subtitle="补齐历史缺集">
                 <template #append>
                   <v-switch v-model="form.omit" color="primary" hide-details/>
@@ -663,16 +740,18 @@ async function fillDownloadPath() {
       <v-divider/>
 
       <v-card-actions class="flex-wrap">
-        <!-- 「其他」里全是刷新、刮削、重命名 —— 都要有入库的对象才作用得上，新建时没有 -->
-        <v-menu v-if="!isNew" location="top start">
-          <template #activator="{props: p}">
-            <v-btn v-bind="p" append-icon="mdi-menu-up" variant="text">其他</v-btn>
-          </template>
-          <v-list density="comfortable" min-width="240">
-            <v-list-item v-for="m in MORE" :key="m.key" :prepend-icon="m.icon" :subtitle="m.subtitle"
-                         :title="m.title" @click="runMore(m.key)"/>
-          </v-list>
-        </v-menu>
+        <!-- 「其他」里全是刷新、刮削、重命名 —— 都要有入库的对象才作用得上，新建时没有（按需挂载菜单） -->
+        <span v-if="!isNew" ref="moreMenuBtn" class="d-inline-flex">
+          <v-btn append-icon="mdi-menu-up" aria-haspopup="menu" :aria-expanded="moreMenuOpen"
+                 variant="text" @click="toggleMoreMenu">其他</v-btn>
+          <v-menu v-if="moreMenuLoaded" v-model="moreMenuOpen" :activator="moreMenuBtn ?? undefined"
+                  :open-on-click="false" location="top start">
+            <v-list density="comfortable" min-width="240">
+              <v-list-item v-for="m in MORE" :key="m.key" :prepend-icon="m.icon" :subtitle="m.subtitle"
+                           :title="m.title" @click="runMore(m.key)"/>
+            </v-list>
+          </v-menu>
+        </span>
 
         <!--
           「预览」新建时也要有 —— 上游 Ani.vue 底下这颗就没分新建和编辑。
@@ -696,22 +775,22 @@ async function fillDownloadPath() {
     </component>
   </component>
 
-  <DangerConfirm v-model="confirmMove" :loading="saving" ok-text="执意继续移动" @ok="doSave">
+  <DangerConfirm v-if="confirmMove" v-model="confirmMove" :loading="saving" ok-text="执意继续移动" @ok="doSave">
     保存的同时会把这条订阅<strong>已下载的整个目录</strong>搬到新路径，搬完不能撤销。
     <div class="text-caption text-medium-emphasis mt-2">
       只想改配置、不动文件的话，取消后把「同时移动已下载的文件」的勾去掉再保存。
     </div>
   </DangerConfirm>
 
-  <!-- 带着这条订阅去番剧站换字幕组：定位到这部番，不用重新搜 -->
-  <SourceBrowserDialog v-model="browsing" :preset="form" :source="browseSource"
+  <!-- 带着这条订阅去番剧站换字幕组：定位到这部番，不用重新搜（首次点击才挂载） -->
+  <SourceBrowserDialog v-if="browserMounted" v-model="browsing" :preset="form" :source="browseSource"
                        @pick="onPicked" @pick-many="onPickedMany"/>
 
   <!-- 预览：改完匹配规则先看命中了什么再保存，比存完再回来看少一趟 -->
   <PreviewDialog v-if="previewing" :item="form" defer-save @close="previewing = false"/>
 
   <!-- 按 TmdbId 反查：番名被改过、或同名番太多时，按标题搜是搜不准的 -->
-  <v-dialog v-model="askTmdbId" max-width="380">
+  <v-dialog v-if="askTmdbId" v-model="askTmdbId" max-width="380" scroll-strategy="none">
     <v-card>
       <v-card-title class="pt-4">按 TmdbId 获取</v-card-title>
       <v-card-text>
@@ -731,7 +810,7 @@ async function fillDownloadPath() {
   </v-dialog>
 
   <!-- 剧集组列表：每条带「按什么分的 / 几组 / 几集」，挑错组整季集数就会错位 -->
-  <v-dialog v-model="groupOpen" max-width="480" scrollable>
+  <v-dialog v-if="groupOpen" v-model="groupOpen" max-width="480" scroll-strategy="none" scrollable>
     <v-card>
       <v-card-title class="pt-4">选择剧集组</v-card-title>
       <v-card-subtitle class="pb-4">TMDB #{{ tmdbId }}</v-card-subtitle>
@@ -777,6 +856,15 @@ async function fillDownloadPath() {
  */
 .ani-form-embedded {
     min-width: 0;
+}
+
+.ani-edit-card {
+    contain: layout style;
+}
+
+.ani-edit-body,
+:global(.ani-edit-overlay) {
+    overscroll-behavior: contain;
 }
 
 /* TMDB 名右边那颗外链图标：贴在输入框内侧，不占 append 的位置 */

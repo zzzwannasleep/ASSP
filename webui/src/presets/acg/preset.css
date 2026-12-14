@@ -1,213 +1,643 @@
 /*
- * 二次元这款的动作语言：弹。
+ * 二次元（ACG）WebUI 视觉材质与动效语言（方案 B：单条居中悬浮玻璃导航岛）
  *
- * 曲线末端过冲（1.56）——卡片抬到位会往回弹一点点，像有重量。
- * 这在文档站或 GitHub 那种界面里是廉价感，但海报墙本来就是「玩」的界面，
- * 手感轻快比克制重要。悬停的光晕用主色，跟壁纸上的高光是一套。
+ * 视觉体系：
+ *  - 开放悬浮画布：无侧栏、无通栏顶栏、无底栏，内容区居中浮在二次元壁纸之上，
+ *    静态玻璃导航岛（PC 端仅 1 处 + 订阅控制坞 1 处）与正文半透明面板共享统一透明度体系。
+ *  - 严格限制 backdrop-filter：仅悬浮导航外框与订阅筛选坞使用轻度 blur，
+ *    所有卡片、展开面板、提示条、下拉菜单、弹窗一律 backdrop-filter: none，零嵌套、零串扰。
+ *  - 统一三级圆角矩形尺度：大容器 14px / 交互控件 10px / 微型标签 6px，彻底消除胶囊与圆角混用。
  */
 :root {
-    --m-dur: 220ms;
-    --m-dur-slow: 420ms;
-    --m-ease: cubic-bezier(.34, 1.56, .64, 1);
-    --m-ease-out: cubic-bezier(.34, 1.56, .64, 1);
+    --m-dur: 200ms;
+    --m-dur-slow: 360ms;
+    --m-ease: cubic-bezier(.22, 1, .36, 1);
+    --m-ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+    --m-ease-out: cubic-bezier(.22, 1, .36, 1);
     --m-rise: 14px;
-    --m-scale: .94;
-    --m-stagger: 26ms;
-    --m-lift: -7px;
-    /* 阴影不掺主色：染了色的阴影不是「浮起来」，是「底下有个灯」——
-       和按钮外发光同一个毛病，只是换了个地方。留纯黑，浮起靠位移和虚化表达 */
-    --m-lift-shadow: 0 14px 34px rgba(0, 0, 0, .34), 0 4px 12px rgba(0, 0, 0, .28);
-    --m-press: .96;
+    --m-scale: .97;
+    --m-stagger: 24ms;
+    --m-lift: -5px;
+    --m-lift-shadow: 0 14px 32px rgba(4, 9, 22, .30), 0 4px 12px rgba(4, 9, 22, .18);
+    --m-press: .97;
+
+    /* 统一三级圆角矩形尺度 */
+    --acg-r-lg: 14px;
+    --acg-r-md: 10px;
+    --acg-r-sm: 6px;
+
+    /* ACG 统一半透明材质变量（深色默认） */
+    --acg-surface: rgba(17, 23, 38, 0.66);
+    --acg-surface-hover: rgba(24, 33, 54, 0.78);
+    --acg-surface-elevated: rgba(17, 22, 37, 0.99);
+    --acg-field-bg: rgba(12, 17, 30, 0.56);
+    --acg-field-bg-hover: rgba(16, 23, 40, 0.76);
+    --acg-border: rgba(255, 255, 255, 0.11);
+    --acg-border-strong: rgba(255, 255, 255, 0.20);
+    --acg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    --acg-shadow: 0 8px 24px rgba(4, 9, 22, 0.24), 0 2px 6px rgba(4, 9, 22, 0.14);
+    --acg-shadow-elevated: 0 16px 40px rgba(4, 9, 22, 0.42), 0 4px 12px rgba(4, 9, 22, 0.24);
+    --acg-island-shadow: 0 10px 30px rgba(4, 10, 26, 0.24), 0 2px 8px rgba(4, 10, 26, 0.16);
+    --acg-chrome-blur: 10px;
+
+    /* 兼容别名：确保子视图引用旧变量名时自动接入统一材质 */
+    --acg-glass-bg: var(--acg-surface);
+    --acg-glass-bg-strong: var(--acg-surface-elevated);
+    --acg-glass-bg-soft: var(--acg-surface);
+    --acg-glass-border: var(--acg-border);
+    --acg-glass-border-strong: var(--acg-border-strong);
+    --acg-glass-highlight: var(--acg-highlight);
+    --acg-glass-shadow: var(--acg-shadow);
+    --acg-field-border: var(--acg-border);
+    --acg-blur: var(--acg-chrome-blur);
 }
 
-/*
- * 消除 Vuetify 默认 `html { overflow-y: scroll }` 在内容未超出一屏时留下的多余滚动条。
- */
+html[data-ani-mode="light"] {
+    --m-lift-shadow: 0 12px 28px rgba(24, 42, 92, .14), 0 4px 10px rgba(24, 42, 92, .08);
+    --acg-surface: rgba(255, 255, 255, 0.74);
+    --acg-surface-hover: rgba(255, 255, 255, 0.88);
+    --acg-surface-elevated: rgba(252, 253, 255, 0.99);
+    --acg-field-bg: rgba(255, 255, 255, 0.68);
+    --acg-field-bg-hover: rgba(255, 255, 255, 0.94);
+    --acg-border: rgba(30, 44, 84, 0.11);
+    --acg-border-strong: rgba(30, 44, 84, 0.20);
+    --acg-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    --acg-shadow: 0 8px 24px rgba(24, 42, 92, 0.08), 0 2px 6px rgba(24, 42, 92, 0.04);
+    --acg-shadow-elevated: 0 16px 40px rgba(24, 42, 92, 0.16), 0 4px 12px rgba(24, 42, 92, 0.08);
+    --acg-island-shadow: 0 10px 28px rgba(24, 42, 92, 0.12), 0 2px 8px rgba(24, 42, 92, 0.06);
+}
+
+/* 消除 Vuetify 默认 `html { overflow-y: scroll }` 在短页面留出的空白轨道 */
 html {
     overflow-y: auto;
 }
 
-/*
- * 模糊壁纸边缘过扫描。
- *
- * filter: blur() 在边缘会采样到图像外的透明区域，导致视口上下边缘出现暗色晕边。
- * 用至少 -24px（大模糊时取 3 倍模糊半径）的负 inset 叠加 scale(1.08) 把壁纸层
- * 外扩到视口之外，并由 fixed 视口 + body overflow-x: clip 裁切，彻底消除黑边。
- */
+/* ── 细腻细滚动条 ── */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: rgba(var(--v-theme-on-surface), 0.22);
+    border: 2px solid transparent;
+    background-clip: content-box;
+    transition: background-color 160ms ease;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--v-theme-on-surface), 0.38);
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+/* ── 壁纸固定层：按需扩展模糊边界并启用合成层隔离；同步统一传送门浮层字体，避免首次弹窗触发 Roboto 字体冷回退重排 ── */
+html[data-ani-theme="acg"] body,
+html[data-ani-theme="acg"] .v-overlay-container {
+    font-family: var(--ani-font);
+    letter-spacing: var(--ani-letter-spacing);
+}
+
 html[data-ani-theme="acg"] body {
     overflow-x: clip;
 }
 
 html[data-ani-theme="acg"] body::before {
-    inset: min(-24px, calc(var(--ani-wp-blur, 0px) * -3)) !important;
-    transform: scale(1.08) !important;
+    inset: calc(var(--ani-wp-blur, 0px) * -2);
+    will-change: transform;
+    contain: strict;
 }
 
-/*
- * 玻璃面板上的分隔线要比默认重，否则壁纸一亮（浅色下一暗）整条就消失。
- * 两个方向要翻过来：深色下是白线，浅色下白线等于没画。
- * 明暗跟着 <html data-ani-mode> 走（useThemeManager 写的），
- * 不用 prefers-color-scheme —— 用户可以手动锁定明暗，系统偏好未必是当前这一档。
- */
+/* ── 分隔线：在半透明材质上柔和可见 ── */
 .v-divider {
-    border-color: rgba(255, 255, 255, .28) !important;
+    border-color: var(--acg-border) !important;
+    opacity: 1 !important;
 }
 
-html[data-ani-mode="light"] .v-divider {
-    border-color: rgba(16, 24, 48, .16) !important;
+/* ── 订阅页控制坞（与正文面板共享统一半透明材质，零 backdrop-filter，桌面端仅 .acg-island 使用模糊）── */
+html[data-ani-theme="acg"] .acg-bar.acg-bar {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
 }
 
-/*
- * ── 统一的半透明磨砂玻璃材质 ──
- *
- * base.css 排除了 .v-card--variant-flat，且 registry.ts 把浅色 --ani-card-alpha 设到 .96，
- * 导致 .v-card、.settings-panel、.logs-page > .v-card、.v-tabs、.v-expansion-panel、
- * .save-bar 等大面积面板渲染成刺眼的纯白实块，与半透明的 .glass-bar / .glass-rail 割裂。
- * 这里统一收口为通透的磨砂玻璃（面板 0.78 + blur(14px)，弹窗/菜单 0.88 + blur(18px) 保字清晰）。
- * 选择器权重高于 base.css 的 (0,4,1)，确保稳定生效。
- */
-html[data-ani-theme="acg"][data-ani-mode] body :is(
+/* ── 统一三级圆角矩形尺度（覆盖 Vuetify 默认值与 base.css 兜底）── */
+html[data-ani-theme="acg"] .v-card {
+    border-radius: var(--acg-r-lg) !important;
+}
+
+html[data-ani-theme="acg"] .v-btn,
+html[data-ani-theme="acg"] .v-btn--icon,
+html[data-ani-theme="acg"] .v-field,
+html[data-ani-theme="acg"] .v-tab,
+html[data-ani-theme="acg"] .v-list-item {
+    border-radius: var(--acg-r-md) !important;
+}
+
+html[data-ani-theme="acg"] .v-btn-group {
+    border-radius: var(--acg-r-md) !important;
+}
+
+html[data-ani-theme="acg"] .v-btn-group > .v-btn {
+    border-radius: 0 !important;
+}
+
+html[data-ani-theme="acg"] .v-btn-group > .v-btn:first-child {
+    border-start-start-radius: var(--acg-r-md) !important;
+    border-end-start-radius: var(--acg-r-md) !important;
+}
+
+html[data-ani-theme="acg"] .v-btn-group > .v-btn:last-child {
+    border-start-end-radius: var(--acg-r-md) !important;
+    border-end-end-radius: var(--acg-r-md) !important;
+}
+
+html[data-ani-theme="acg"] .v-chip {
+    border-radius: var(--acg-r-sm) !important;
+}
+
+/* ── 交互微动效：仅过渡合成友好属性（不动画 box-shadow）── */
+html[data-ani-theme="acg"] .ani-lift {
+    transition:
+        transform var(--m-dur) var(--m-ease),
+        border-color var(--m-dur) var(--m-ease),
+        background-color var(--m-dur) var(--m-ease);
+}
+
+html[data-ani-theme="acg"] .v-btn {
+    transition:
+        transform 160ms var(--m-ease-spring),
+        background-color 160ms var(--m-ease),
+        border-color 160ms var(--m-ease),
+        color 160ms var(--m-ease);
+}
+
+/* 分段切换按钮即时响应激活态，避免切换时旧激活项残留蓝色文字/遮罩过渡 */
+html[data-ani-theme="acg"] .v-btn-toggle > .v-btn,
+html[data-ani-theme="acg"] .v-btn-toggle > .v-btn > .v-btn__overlay {
+    transition: none !important;
+}
+
+html[data-ani-theme="acg"] .v-btn:active:not(:disabled) {
+    transform: scale(var(--m-press));
+}
+
+@media (hover: hover) {
+    html[data-ani-theme="acg"] .v-btn.bg-primary:hover:not(:disabled) {
+        transform: translateY(-1px);
+    }
+}
+
+/* ── 输入框 & 下拉框：统一 10px 圆角与清晰描边 ── */
+html[data-ani-theme="acg"] .v-field.v-field--variant-solo-filled,
+html[data-ani-theme="acg"] .v-field.v-field--variant-outlined {
+    background: var(--acg-field-bg) !important;
+    border: 1px solid var(--acg-border);
+    box-shadow: var(--acg-highlight);
+    transition:
+        background-color 160ms var(--m-ease),
+        border-color 160ms var(--m-ease);
+}
+
+html[data-ani-theme="acg"] .v-field--variant-solo-filled .v-field__overlay {
+    opacity: 0 !important;
+}
+
+html[data-ani-theme="acg"] .v-field.v-field--variant-solo-filled:hover {
+    background: var(--acg-field-bg-hover) !important;
+    border-color: var(--acg-border-strong);
+}
+
+html[data-ani-theme="acg"] .v-field.v-field--focused {
+    background: var(--acg-field-bg-hover) !important;
+    border-color: rgba(var(--v-theme-primary), 0.72) !important;
+    box-shadow:
+        0 0 0 3px rgba(var(--v-theme-primary), 0.18),
+        var(--acg-highlight) !important;
+}
+
+/* ── 统一半透明内容面板（零 backdrop-filter，直接共享 --acg-surface）── */
+html[data-ani-theme="acg"] body :is(
     .v-card.v-card:not(.v-card--variant-tonal),
     .settings-panel.v-card,
     .logs-page > .v-card.v-card,
-    .v-expansion-panel.v-expansion-panel,
     .v-table.v-table:not(.v-card *)
 ) {
-    background: rgba(var(--v-theme-surface), 0.78) !important;
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid rgba(255, 255, 255, .22);
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
 }
 
-html[data-ani-theme="acg"][data-ani-mode="light"] body :is(
-    .v-card.v-card:not(.v-card--variant-tonal),
-    .settings-panel.v-card,
-    .logs-page > .v-card.v-card,
-    .v-expansion-panel.v-expansion-panel,
-    .v-table.v-table:not(.v-card *)
-) {
-    border-color: rgba(16, 24, 48, .12);
+html[data-ani-theme="acg"] body .v-card--variant-tonal.v-card--variant-tonal {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
 }
 
-/* 展开面板内部标题和正文透明，避免叠加两层底色 */
-html[data-ani-theme="acg"] .v-expansion-panel-title,
+/* 批量操作条（AniBatchBar）：统一半透明材质与 14px 圆角 */
+html[data-ani-theme="acg"] body .v-main .v-sheet.bg-surface-variant {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
+}
+
+/* 设置页手风琴面板：独立 14px 圆角半透明卡片，零 backdrop-filter */
+html[data-ani-theme="acg"] body .v-expansion-panels {
+    gap: 12px;
+}
+
+html[data-ani-theme="acg"] body .v-expansion-panel.v-expansion-panel {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
+    overflow: hidden;
+    margin-top: 0 !important;
+    transition: border-color 180ms var(--m-ease);
+}
+
+html[data-ani-theme="acg"] .v-expansion-panel::after {
+    display: none !important;
+}
+
+@media (hover: hover) {
+    html[data-ani-theme="acg"] body .v-expansion-panel.v-expansion-panel:hover {
+        border-color: var(--acg-border-strong) !important;
+    }
+}
+
+html[data-ani-theme="acg"] .v-expansion-panel-title {
+    background: transparent !important;
+    font-weight: 600;
+    letter-spacing: .01em;
+    min-height: 54px;
+}
+
 html[data-ani-theme="acg"] .v-expansion-panel-text {
     background: transparent !important;
 }
 
-/* 标签栏与底部保存条：与顶栏/侧栏保持同一套通栏磨砂玻璃 */
-html[data-ani-theme="acg"][data-ani-mode] body .v-main .v-tabs.v-tabs:not(.v-card *) {
-    background: rgba(var(--v-theme-surface), 0.78) !important;
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+/* ── 开放通宽画布编排：设置页 / 下载页 / 日志页贴齐 20px 外边距，PC 零两侧浪费留白 ── */
+html[data-ani-theme="acg"] .settings-page {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding-inline: 20px;
 }
 
-html[data-ani-theme="acg"][data-ani-mode] body .save-bar.save-bar {
-    background: rgba(var(--v-theme-surface), 0.80) !important;
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border-top: 1px solid rgba(255, 255, 255, .18);
+/* 宽屏 PC（>= 1280px）多手风琴面板自动双列网格排布，充分利用横向视口且杜绝表单单行过长 */
+@media (min-width: 1280px) {
+    html[data-ani-theme="acg"] .settings-page .v-expansion-panels:has(> .v-expansion-panel:nth-child(2)) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        align-items: start !important;
+        gap: 14px !important;
+    }
+
+    html[data-ani-theme="acg"] .settings-page .v-expansion-panels:has(> .v-expansion-panel:nth-child(2)) > .v-expansion-panel {
+        max-width: none !important;
+        min-width: 0 !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+    }
 }
 
-html[data-ani-theme="acg"][data-ani-mode="light"] body .save-bar.save-bar {
-    border-top-color: rgba(16, 24, 48, .12);
+html[data-ani-theme="acg"] .settings-page > .v-divider {
+    display: none;
 }
 
-/* 弹窗卡片与下拉菜单：稍高不透明度（0.88）保证表单与正文极高可读性 */
-html[data-ani-theme="acg"][data-ani-mode] body .v-dialog .v-overlay__content > .v-card.v-card,
-html[data-ani-theme="acg"][data-ani-mode] body .v-menu > .v-overlay__content > .v-list.v-list {
-    background: rgba(var(--v-theme-surface), 0.88) !important;
-    backdrop-filter: blur(18px) saturate(1.2);
-    -webkit-backdrop-filter: blur(18px) saturate(1.2);
-    border: 1px solid rgba(255, 255, 255, .26);
+html[data-ani-theme="acg"] .settings-page > .settings-body {
+    padding: 2px 2px 18px !important;
 }
 
-html[data-ani-theme="acg"][data-ani-mode="light"] body .v-dialog .v-overlay__content > .v-card.v-card,
-html[data-ani-theme="acg"][data-ani-mode="light"] body .v-menu > .v-overlay__content > .v-list.v-list {
-    border-color: rgba(16, 24, 48, .14);
+/* 中和 spacing.css 对 .v-tabs-window 的 -12px 负外边距，并保留 >= 10px 左右呼吸边距，防止直属表单控件焦点环被裁切 */
+html[data-ani-theme="acg"] .settings-page > .settings-body > .v-tabs-window {
+    margin: 0 !important;
+    padding: 6px 10px 8px !important;
 }
 
-/*
- * ── 浮在壁纸上的空态、登录页底链、插件页副标题：统一垫磨砂底板保高对比度 ──
- */
-html[data-ani-theme="acg"] .v-empty-state:not(.v-card *) {
-    background: rgba(var(--v-theme-surface), 0.78);
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid rgba(255, 255, 255, .22);
-    border-radius: var(--ani-radius, 14px);
-    padding: 24px 20px;
-    max-width: 440px;
-    margin: 12px auto;
+/* 设置页顶部标签栏：通宽悬浮圆角玻璃标签条，零通栏压边、零 backdrop-filter */
+html[data-ani-theme="acg"] body .v-main .v-tabs.v-tabs:not(.v-card *) {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow) !important;
+    padding: 4px 8px;
+    margin-bottom: 14px;
 }
 
-html[data-ani-theme="acg"][data-ani-mode="light"] .v-empty-state:not(.v-card *) {
-    border-color: rgba(16, 24, 48, .12);
-}
-
-/* 登录页底部外链（ani-rss / github）：收进半透明药丸底板，在任意壁纸上都清晰可读 */
-html[data-ani-theme="acg"] .login-bg > .text-center {
-    align-self: center;
-    padding: 6px 18px !important;
-    margin-bottom: 20px;
-    border-radius: 999px;
-    background: rgba(var(--v-theme-surface), 0.78);
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid rgba(255, 255, 255, .22);
-}
-
-html[data-ani-theme="acg"][data-ani-mode="light"] .login-bg > .text-center {
-    border-color: rgba(16, 24, 48, .12);
-}
-
-html[data-ani-theme="acg"] .login-bg > .text-center .touch-link {
-    color: rgb(var(--v-theme-on-surface)) !important;
-    opacity: .9;
+html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab {
+    border-radius: var(--acg-r-md) !important;
+    margin: 2px;
+    min-width: auto !important;
+    padding-inline: 12px !important;
+    min-height: 36px;
+    height: 36px;
     font-weight: 500;
+    transition:
+        background-color 180ms var(--m-ease),
+        color 180ms var(--m-ease),
+        transform 160ms var(--m-ease-spring);
 }
 
-html[data-ani-theme="acg"] .login-bg > .text-center .touch-link:hover {
-    opacity: 1;
+@media (hover: hover) {
+    html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab:hover:not(.v-tab--selected) {
+        background: rgba(var(--v-theme-on-surface), 0.06);
+    }
 }
 
-/* 插件页顶部标题与副标题栏：垫一层磨砂玻璃底板，避免副标题直接压在花哨壁纸上看不清 */
+html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab:active {
+    transform: scale(0.96);
+}
+
+html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab--selected {
+    background: rgba(var(--v-theme-primary), 0.14);
+    color: rgb(var(--v-theme-primary));
+    font-weight: 600;
+}
+
+html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab__slider {
+    height: 3px;
+    border-radius: 999px;
+    background: rgb(var(--v-theme-primary));
+    box-shadow: 0 0 8px rgba(var(--v-theme-primary), 0.65);
+    transition:
+        transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 180ms ease;
+}
+
+/* 设置页底部保存条：通宽悬浮圆角玻璃操作卡，零 backdrop-filter */
+html[data-ani-theme="acg"] body .save-bar.save-bar {
+    background: var(--acg-surface-elevated) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border-strong) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow-elevated) !important;
+    margin-top: 12px;
+    padding-bottom: 12px !important;
+}
+
+/* 下载页与日志页：通宽贴齐 20px 外边距 */
+html[data-ani-theme="acg"] .logs-page,
+html[data-ani-theme="acg"] .acg-main > .pa-4:not(.logs-page) {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding-inline: 20px !important;
+}
+
+@media (max-width: 599.98px) {
+    html[data-ani-theme="acg"] .settings-page {
+        padding-inline: 10px;
+    }
+
+    html[data-ani-theme="acg"] .logs-page,
+    html[data-ani-theme="acg"] .acg-main > .pa-4:not(.logs-page) {
+        padding-inline: 12px !important;
+    }
+}
+
+/* ── 弹窗遮罩：清晰分隔背景与浮层，同时保留 Vuetify fade-transition 过渡 ── */
+html[data-ani-theme="acg"] .v-overlay {
+    --v-overlay-opacity: 0.54;
+}
+
+html[data-ani-theme="acg"] .v-overlay__scrim {
+    background: rgb(6, 10, 22) !important;
+}
+
+html[data-ani-theme="acg"][data-ani-mode="light"] .v-overlay {
+    --v-overlay-opacity: 0.34;
+}
+
+html[data-ani-theme="acg"][data-ani-mode="light"] .v-overlay__scrim {
+    background: rgb(15, 23, 42) !important;
+}
+
+/* ── 悬浮层：弹窗、嵌套弹窗卡、菜单、Vuetify 3.8 <v-select> / <v-combobox> 下拉框 ──
+   近实心高可读抬升表面（0.99），选择器优先级 (0,5,2) 严格高于基础 .v-card (0,4,2)，
+   零 backdrop-filter + contain: layout paint，保证叠层弹窗与下拉菜单文字零透底、零串扰。 */
+html[data-ani-theme="acg"] body .v-dialog > .v-overlay__content > .v-card.v-card,
+html[data-ani-theme="acg"] body .v-dialog .v-overlay__content .v-card.v-card,
+html[data-ani-theme="acg"] body .v-dialog .v-overlay__content .v-card--variant-tonal.v-card--variant-tonal,
+html[data-ani-theme="acg"] body .v-dialog > .v-overlay__content > .v-sheet.v-sheet,
+html[data-ani-theme="acg"] body .v-menu > .v-overlay__content > .v-card.v-card,
+html[data-ani-theme="acg"] body .v-menu > .v-overlay__content > .v-list.v-list,
+html[data-ani-theme="acg"] body .v-menu > .v-overlay__content > .v-sheet.v-sheet,
+html[data-ani-theme="acg"] body .v-overlay__content.v-select__content > .v-sheet.v-sheet,
+html[data-ani-theme="acg"] body .v-overlay__content.v-select__content > .v-list.v-list,
+html[data-ani-theme="acg"] body .v-overlay__content.v-combobox__content > .v-sheet.v-sheet,
+html[data-ani-theme="acg"] body .v-overlay__content.v-combobox__content > .v-list.v-list {
+    background: var(--acg-surface-elevated) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border-strong) !important;
+    border-radius: var(--acg-r-lg) !important;
+    box-shadow: var(--acg-highlight), var(--acg-shadow-elevated) !important;
+    contain: layout paint;
+}
+
+html[data-ani-theme="acg"] .v-overlay__content.v-select__content,
+html[data-ani-theme="acg"] .v-overlay__content.v-combobox__content {
+    border-radius: var(--acg-r-lg) !important;
+    contain: layout paint;
+}
+
+html[data-ani-theme="acg"] body .v-menu > .v-overlay__content > .v-sheet > .v-list.v-list,
+html[data-ani-theme="acg"] body .v-overlay__content.v-select__content .v-list.v-list,
+html[data-ani-theme="acg"] body .v-overlay__content.v-combobox__content .v-list.v-list {
+    background: var(--acg-surface-elevated) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-radius: var(--acg-r-lg) !important;
+    padding: 6px !important;
+}
+
+html[data-ani-theme="acg"] .v-menu > .v-overlay__content > .v-list {
+    padding: 6px !important;
+}
+
+html[data-ani-theme="acg"] .v-menu > .v-overlay__content .v-list-item {
+    border-radius: var(--acg-r-md) !important;
+    min-height: 38px;
+}
+
+html[data-ani-theme="acg"] .v-tooltip > .v-overlay__content {
+    background: var(--acg-surface-elevated) !important;
+    color: rgb(var(--v-theme-on-surface)) !important;
+    border: 1px solid var(--acg-border-strong);
+    border-radius: var(--acg-r-sm) !important;
+    box-shadow: var(--acg-shadow);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+/* ── 数据表格（下载页宽屏）：柔和表头与行悬停 ── */
+html[data-ani-theme="acg"] .v-data-table {
+    background: transparent !important;
+}
+
+html[data-ani-theme="acg"] .v-data-table thead th {
+    background: rgba(var(--v-theme-surface-variant), 0.34) !important;
+    font-weight: 600 !important;
+    font-size: 0.78rem;
+    letter-spacing: .03em;
+    border-bottom: 1px solid var(--acg-border) !important;
+}
+
+html[data-ani-theme="acg"] .v-data-table tbody tr {
+    transition: background-color 160ms var(--m-ease);
+}
+
+@media (hover: hover) {
+    html[data-ani-theme="acg"] .v-data-table tbody tr:hover {
+        background: rgba(var(--v-theme-primary), 0.08) !important;
+    }
+}
+
+/* ── 插件市场卡片微交互 ── */
 html[data-ani-theme="acg"] .plugin-settings > .d-flex.align-start {
-    padding: 14px 18px;
-    border-radius: var(--ani-radius, 14px);
-    background: rgba(var(--v-theme-surface), 0.78);
-    backdrop-filter: blur(14px) saturate(1.15);
-    -webkit-backdrop-filter: blur(14px) saturate(1.15);
-    border: 1px solid rgba(255, 255, 255, .22);
-}
-
-html[data-ani-theme="acg"][data-ani-mode="light"] .plugin-settings > .d-flex.align-start {
-    border-color: rgba(16, 24, 48, .12);
+    padding: 16px 20px;
+    border-radius: var(--acg-r-lg);
+    background: var(--acg-surface);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border);
+    box-shadow: var(--acg-highlight), var(--acg-shadow);
 }
 
 html[data-ani-theme="acg"] .plugin-settings > .d-flex.align-start .text-medium-emphasis {
     color: rgba(var(--v-theme-on-surface), 0.82) !important;
 }
 
-/*
- * 直接落在壁纸上的那几处文字，浅色下要自带一圈白光晕。
- */
-html[data-ani-mode="light"] :is(.hero-title, .week-title),
-html[data-ani-mode="light"] .v-main :is(.text-caption, .text-body-2, .text-subtitle-1, .text-subtitle-2, a, .v-messages__message):not(.v-card *):not(.v-alert *):not(.v-overlay *):not(.v-field *):not(.v-chip *):not(.v-btn *):not(.v-tabs *):not(.sec-panel *):not(.plugin-settings *):not(.v-empty-state *):not(.login-bg *) {
-    text-shadow:
-        0 0 2px rgba(255, 255, 255, .95),
-        0 0 4px rgba(255, 255, 255, .9),
-        0 0 12px rgba(255, 255, 255, .75);
+html[data-ani-theme="acg"] .plugin-card {
+    transition: transform 200ms var(--m-ease-spring), border-color 180ms var(--m-ease);
 }
 
-/*
- * 浅色下，没有卡片托着的浮空控件自己垫一层半透明磨砂底，保证清晰度又与整体玻璃语言一致。
- */
-html[data-ani-mode="light"] .v-main :is(
-    .v-chip--variant-tonal, .v-chip--variant-text, .v-chip--variant-plain, .v-chip--variant-outlined,
-    .v-btn--variant-tonal, .v-btn--variant-text, .v-btn--variant-plain, .v-btn--variant-outlined
-):not(.v-tab):not(.v-card *):not(.v-overlay *):not(.sec-panel *) {
-    background-color: rgba(var(--v-theme-surface), 0.84);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+@media (hover: hover) {
+    html[data-ani-theme="acg"] .plugin-card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(var(--v-theme-primary), 0.45) !important;
+    }
+}
+
+/* ── 空状态与提示条：统一半透明材质，零 backdrop-filter ── */
+html[data-ani-theme="acg"] .v-empty-state:not(.v-card *) {
+    background: var(--acg-surface);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border);
+    border-radius: var(--acg-r-lg);
+    box-shadow: var(--acg-highlight), var(--acg-shadow);
+    padding: 28px 24px;
+    max-width: 440px;
+    margin: 16px auto;
+}
+
+html[data-ani-theme="acg"] body .v-alert.v-alert {
+    background: var(--acg-surface) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-radius: var(--acg-r-md) !important;
+    border: 1px solid var(--acg-border) !important;
+}
+
+/* ── 登录页：统一 14px 半透明卡片与精致薯条徽标框 ── */
+@keyframes acg-login-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+html[data-ani-theme="acg"] .login-card {
+    border-radius: var(--acg-r-lg) !important;
+    padding: 32px 28px !important;
+    animation: acg-login-in 420ms var(--m-ease) backwards;
+}
+
+html[data-ani-theme="acg"] .login-card .login-logo {
+    border-radius: var(--acg-r-lg);
+    background: var(--acg-field-bg);
+    border: 1px solid var(--acg-border-strong);
+    box-shadow: var(--acg-highlight);
+}
+
+html[data-ani-theme="acg"] .login-bg > .text-center {
+    align-self: center;
+    padding: 6px 18px !important;
+    margin-bottom: 20px;
+    border-radius: var(--acg-r-md);
+    background: var(--acg-surface);
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid var(--acg-border);
+    box-shadow: var(--acg-highlight), var(--acg-shadow);
+}
+
+html[data-ani-theme="acg"] .login-bg > .text-center .touch-link {
+    color: rgb(var(--v-theme-on-surface)) !important;
+    opacity: .88;
+    font-weight: 500;
+    transition: opacity 160ms ease, color 160ms ease;
+}
+
+html[data-ani-theme="acg"] .login-bg > .text-center .touch-link:hover {
+    opacity: 1;
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+/* ── 浅色下直接落在壁纸上的独立标题（定向轻量规则，零通配符、零嵌套模糊）── */
+html[data-ani-theme="acg"][data-ani-mode="light"] .hero-title,
+html[data-ani-theme="acg"][data-ani-mode="light"] .week-title {
+    text-shadow:
+        0 1px 2px rgba(255, 255, 255, 0.94),
+        0 0 12px rgba(255, 255, 255, 0.80);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-ani-theme="acg"] .login-card {
+        animation: none;
+    }
+    html[data-ani-theme="acg"] .v-btn:hover,
+    html[data-ani-theme="acg"] .v-btn:active,
+    html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab:active,
+    html[data-ani-theme="acg"] .plugin-card:hover {
+        transform: none;
+    }
+    html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab,
+    html[data-ani-theme="acg"] .v-main .v-tabs:not(.v-card *) .v-tab__slider {
+        transition: none;
+    }
 }
