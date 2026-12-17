@@ -11,10 +11,12 @@
  *  - 内部类展平成「外层+内层」，如 BgmInfo.Images → BgmInfoImages。
  */
 
-/** About —— 关于 */
-export interface About extends UpdateInfo {
+/** About —— 关于（4.0.7 起仅返回本地 version 与 gitInfo，更新检查迁至 /api/checkUpdate） */
+export interface About {
     /** 版本 */
     version?: string
+    /** 构建信息（4.0.7 起由 Config 迁至 About） */
+    gitInfo?: GitInfo
 }
 
 /** Ani —— 订阅 */
@@ -516,8 +518,6 @@ export interface Config {
     trackersUpdateUrls?: string
     /** 消息模版 */
     notificationTemplate?: string
-    /** 自动更新 自动更新 */
-    autoUpdate?: boolean
     /** 版本 */
     version?: string
     /** 获取BGM封面图片质量 */
@@ -580,7 +580,7 @@ export interface Config {
     maxFileNameLength?: number
     /** 限制尝试次数 */
     limitLoginAttempts?: boolean
-    /** 构建信息 */
+    /** 构建信息（4.0.7 起已迁至 About，保留以兼容旧后端） */
     gitInfo?: GitInfo
     reverseProxyTrustIpListEnabled?: boolean
     reverseProxyTrustIpList?: string[]
@@ -1122,7 +1122,6 @@ export interface UpdateInfo {
     latest?: string
     downloadUrl?: string
     update?: boolean
-    autoUpdate?: boolean
     sha256?: string
     size?: number
     formatSize?: string

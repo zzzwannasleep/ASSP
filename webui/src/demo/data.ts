@@ -1,4 +1,4 @@
-import type {About, Ani, Config, Log, TorrentsInfo} from '@shared/types'
+import type {About, Ani, Config, Log, TorrentsInfo, UpdateInfo} from '@shared/types'
 import BANGUMI from './bangumi.json'
 
 /**
@@ -272,17 +272,22 @@ const DEMO_NOTES = [
 
 export const ABOUT: About = {
     version: '演示版',
+    gitInfo: {
+        branch: 'main',
+        shortCommitId: 'demo000',
+    },
+}
+
+export const UPDATE_INFO: UpdateInfo = {
     latest: '演示版',
     update: false,
-    autoUpdate: false,
     markdownBody: DEMO_NOTES,
 }
 
 /** 界面自己那一段更新说明。演示里两段都要有，否则「哪段是谁的」这件事就没法看 */
-export const WEBUI_ABOUT: About = {
+export const WEBUI_ABOUT: UpdateInfo = {
     latest: '演示版',
     update: false,
-    autoUpdate: false,
     markdownBody: DEMO_NOTES,
 }
 

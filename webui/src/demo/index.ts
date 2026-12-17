@@ -1,6 +1,6 @@
 import {
     ABOUT, ANI_LIST, CONFIG, demoPluginSource, EMBY_VIEWS, listAni, LOGS,
-    playList, previewAni, rssSourceList, sourceGroups, TG_CHATS, TORRENTS, WEBUI_ABOUT,
+    playList, previewAni, rssSourceList, sourceGroups, TG_CHATS, TORRENTS, UPDATE_INFO, WEBUI_ABOUT,
 } from './data'
 import BANGUMI from './bangumi.json'
 
@@ -66,6 +66,14 @@ export function installDemo(): void {
                 return ok(LOGS)
             case 'api/about':
                 return ok(ABOUT)
+            case 'api/checkUpdate':
+                return ok(UPDATE_INFO)
+            case 'api/update':
+            case 'api/service/restart':
+            case 'api/service/stop':
+                return new Response(
+                    JSON.stringify({code: 400, message: NOOP_HINT, data: null, t: Date.now()}),
+                    {headers: {'Content-Type': 'application/json'}})
             case 'api/downloadTools':
                 return ok(['qBittorrent', 'Transmission', 'Aria2', 'Gopeed'])
             case 'api/plugins':
@@ -90,7 +98,7 @@ export function installDemo(): void {
                     JSON.stringify({code: 400, message: NOOP_HINT, data: null, t: Date.now()}),
                     {headers: {'Content-Type': 'application/json'}})
             case 'api/ping':
-                return ok(true)
+                return ok('demo-instance')
             case 'api/playList':
                 return ok(playList(JSON.parse(String(init?.body ?? '{}'))))
             /* 这两个是「拉一下 → 出候选 → 点了填进去」的按钮，

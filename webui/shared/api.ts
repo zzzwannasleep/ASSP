@@ -286,6 +286,8 @@ export const playList = (ani: Ani) => http.post<PlayableItem[]>('api/playList', 
 /* ==================== 关于 / 维护 ==================== */
 
 export const about = () => http.post<About>('api/about')
+/** 检查程序更新（上游 4.0.7 起独立出端点）。静默失败由关于页自行展示重试 */
+export const checkUpdate = () => http.postQuiet<UpdateInfo>('api/checkUpdate')
 /** JDK 与 JVM 运行信息（上游 3.3.8 起）。老后端 404，用 postQuiet 避免全局报错 */
 export const jvm = () => http.postQuiet<JvmInfo>('api/jvm')
 
@@ -318,8 +320,11 @@ export const webuiUpdate = () => http.post<void>('api/webui/update')
  */
 export const webuiUpload = (file: File) => http.postQuiet<void>('api/webui/upload', filePart(file))
 export const webuiDelete = () => http.postQuiet<void>('api/webui/delete')
-export const update = () => http.post<void>('api/update')
-export const stop = (status: number) => http.post<void>(q('api/stop', {status}))
+export const update = () => http.postResult<void>('api/update')
+/** 重启服务（4.0.7 起改为 /api/service/restart，老后端回退 /api/stop?status=0） */
+export const restart = () => http.postRenamedResult<void>(['api/service/restart', 'api/stop?status=0'])
+/** 停止服务（4.0.7 起改为 /api/service/stop，老后端回退 /api/stop?status=1） */
+export const shutdown = () => http.postRenamedResult<void>(['api/service/stop', 'api/stop?status=1'])
 /**
  * 校验爱发电订单号。
  *

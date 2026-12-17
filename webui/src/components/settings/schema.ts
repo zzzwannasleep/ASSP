@@ -365,7 +365,6 @@ export const BASIC_SECTIONS: SectionDef[] = [
             {key: 'mikanHost', label: 'Mikan Host', type: 'text'},
             {key: 'githubToken', label: 'GitHub Token', type: 'password'},
             {key: 'logsMax', label: '最大日志条数', type: 'number', min: 0},
-            {key: 'autoUpdate', label: '自动更新', type: 'switch'},
             {key: 'debug', label: 'DEBUG 日志', type: 'switch'},
             {key: 'apiKey', label: 'API Key', type: 'text', hint: 'ICS 日历与 Emby Webhook 用的就是它'},
         ],

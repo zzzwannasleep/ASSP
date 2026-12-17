@@ -11,19 +11,26 @@ import {useConfigStore} from '@/stores/config'
 import {useUiStore} from '@/stores/ui'
 import {pickedFile} from '@/composables/pickedFile'
 import {dropServiceWorker} from '@/composables/dropServiceWorker'
+import {runAndWaitForRestart} from '@/composables/serviceRestart'
 import presetMeta from '@preset/meta'
 
 const store = useConfigStore()
 const ui = useUiStore()
 const router = useRouter()
 
-const info = ref<About | null>(null)
+const aboutInfo = ref<About | null>(null)
+const updateInfo = ref<UpdateInfo | null>(null)
+const updateChecking = ref(false)
+const updateCheckFailed = ref(false)
 const loading = ref(false)
 const busy = ref('')
 const confirmStop = ref<number | null>(null)
 const confirmRestore = ref(false)
 /** 要换上去的界面包。单选时 v-file-input 给的是 File 本身，不是数组，所以经 pickedFile 取 */
 const pkg = ref<File | File[] | null>(null)
+
+const currentVersion = computed(() => aboutInfo.value?.version || store.config.version || '—')
+const gitInfo = computed(() => aboutInfo.value?.gitInfo ?? store.config.gitInfo)
 
 /* 这套界面自己的版本号：构建期注入，与 plugin.json / webui.json 的 version 同源 */
 const WEBUI_VERSION = __VERSION__
@@ -97,17 +104,50 @@ const webuiInfo = computed<UpdateInfo | null>(() => {
 })
 
 /* 两段更新说明都是 Markdown。渲染器自己先把整段转义成纯文本再拼标签，所以 v-html 是安全的 */
-const aniRssNotes = computed(() => renderMarkdown(info.value?.markdownBody ?? ''))
+const aniRssNotes = computed(() => renderMarkdown(updateInfo.value?.markdownBody ?? ''))
 const webuiNotes = computed(() => renderMarkdown(webuiInfo.value?.markdownBody ?? ''))
 
 onMounted(load)
 
+async function loadAbout(): Promise<About | null> {
+  try {
+    const about = await api.about()
+    aboutInfo.value = about
+    return about
+  } catch {
+    // 接口层已提示失败，仍回退展示 config 里的本地版本
+    return aboutInfo.value
+  }
+}
+
+async function loadUpdateInfo(aboutPromise?: Promise<About | null>) {
+  updateChecking.value = true
+  updateCheckFailed.value = false
+  try {
+    updateInfo.value = await api.checkUpdate()
+  } catch (e) {
+    if (notSupported(e)) {
+      // 兼容 4.0.7 之前的旧后端：/api/checkUpdate 不存在，更新字段仍在 /api/about 响应里
+      const legacy = (aboutPromise ? await aboutPromise : aboutInfo.value) as (About & UpdateInfo) | null
+      if (legacy && (legacy.latest !== undefined || legacy.update !== undefined)) {
+        updateInfo.value = legacy
+        updateCheckFailed.value = false
+        return
+      }
+    }
+    updateInfo.value = null
+    updateCheckFailed.value = true
+  } finally {
+    updateChecking.value = false
+  }
+}
+
 async function load() {
   loading.value = true
   try {
-    // 两趟一起发；WebUI 那趟自己吞异常，老后端上不能连累 ani-rss 这块
-    const [about] = await Promise.all([api.about(), loadWebui()])
-    info.value = about
+    // 本地关于信息、在线更新检查、WebUI 信息三路并行独立加载；GitHub 查询失败不影响查看当前版本
+    const aboutPromise = loadAbout()
+    await Promise.all([aboutPromise, loadUpdateInfo(aboutPromise), loadWebui()])
   } finally {
     loading.value = false
   }
@@ -260,30 +300,40 @@ async function doWebuiRestore() {
 async function doUpdate() {
   busy.value = 'update'
   try {
-    await api.update()
-    ui.success('已触发更新，稍后服务会自行重启')
+    await runAndWaitForRestart(() => api.update(), {
+      // 4.0.7 起：已有更新任务、无可用更新或下载校验失败时可能仍返回 code: 200，
+      // 但 message 以「更新失败」开头，收到这类响应时必须立即结束等待
+      shouldWait: res => !res.message?.startsWith('更新失败'),
+      onRejected: msg => ui.error(msg),
+      onStarted: msg => ui.success(msg || '更新成功，正在等待服务重启…'),
+      onTimeout: () => ui.error('等待服务重启超时，请手动刷新页面检查服务状态'),
+    })
   } finally {
     busy.value = ''
   }
 }
 
-/* 后端 AboutController#stop 的第一行是 `List.of("重启", "关闭").get(status)`，
-   接着 `System.exit(status)` —— 也就是 **0 是重启、1 是关闭**，
-   和这个端点的名字（stop）给人的直觉相反。上游 UI 也是 stop(0)=重启、stop(1)=关闭。
-   原来这里的注释写反了（「0 停止，1 重启」），两个按钮跟着接反：
-   点「重启服务」实际发的是关闭，服务直接停掉、网页再也打不开，得去服务器上手动起。
-   用具名常量钉死，不要再出现裸的 0 / 1。 */
 const RESTART = 0
 const SHUTDOWN = 1
 
 async function doStop(status: number) {
   busy.value = 'stop'
   try {
-    if (status === RESTART && pluginNeedRestart.value) {
-      await dropServiceWorker()
+    if (status === RESTART) {
+      if (pluginNeedRestart.value) {
+        await dropServiceWorker()
+      }
+      await runAndWaitForRestart(() => api.restart(), {
+        onStarted: msg => {
+          confirmStop.value = null
+          ui.success(msg || '正在重启服务，等待恢复…')
+        },
+        onTimeout: () => ui.error('等待服务重启超时，请手动刷新页面检查服务状态'),
+      })
+      return
     }
-    await api.stop(status)
-    ui.info(status === RESTART ? '已发送重启指令' : '已发送停止指令')
+    const res = await api.shutdown()
+    ui.info(res.message || '正在关闭')
   } finally {
     busy.value = ''
     confirmStop.value = null
@@ -299,30 +349,34 @@ async function doStop(status: number) {
       <v-card-text>
         <div class="d-flex align-center flex-wrap ga-2 mb-2">
           <span class="text-h6">ani-rss</span>
-          <v-chip size="small" variant="tonal">{{ info?.version || store.config.version || '—' }}</v-chip>
-          <v-chip v-if="info?.update" color="warning" size="small" variant="tonal">
-            有新版本 {{ info.latest }}
+          <v-chip size="small" variant="tonal">{{ currentVersion }}</v-chip>
+          <v-chip v-if="updateChecking" size="small" variant="tonal">检查更新中…</v-chip>
+          <v-chip v-else-if="updateInfo?.update" color="warning" size="small" variant="tonal">
+            有新版本 {{ updateInfo.latest }}
           </v-chip>
-          <v-chip v-else-if="info" color="success" size="small" variant="tonal">已是最新</v-chip>
+          <v-chip v-else-if="updateInfo" color="success" size="small" variant="tonal">已是最新</v-chip>
+          <v-chip v-else-if="updateCheckFailed" color="error" size="small" variant="tonal">检查更新失败</v-chip>
         </div>
 
-        <div v-if="store.config.gitInfo" class="text-caption text-medium-emphasis">
-          构建：{{ store.config.gitInfo.branch }} @ {{ store.config.gitInfo.shortCommitId }}
+        <div v-if="gitInfo" class="text-caption text-medium-emphasis">
+          构建：{{ gitInfo.branch }} @ {{ gitInfo.shortCommitId }}
         </div>
-        <div v-if="info?.date" class="text-caption text-medium-emphasis">发布时间：{{ info.date }}</div>
-        <div v-if="info?.size" class="text-caption text-medium-emphasis">
-          安装包：{{ info.formatSize || formatSize(info.size) }}
+        <div v-if="updateInfo?.date" class="text-caption text-medium-emphasis">发布时间：{{ updateInfo.date }}</div>
+        <div v-if="updateInfo?.size" class="text-caption text-medium-emphasis">
+          安装包：{{ updateInfo.formatSize || formatSize(updateInfo.size) }}
         </div>
       </v-card-text>
     </v-card>
 
     <div class="d-flex flex-wrap ga-2 mb-4">
-      <v-btn :loading="loading" prepend-icon="mdi-refresh" variant="tonal" @click="load">检查更新</v-btn>
-      <v-btn v-if="info?.update" :loading="busy === 'update'" color="primary" prepend-icon="mdi-download"
-             variant="flat" @click="doUpdate">
-        更新到 {{ info.latest }}
+      <v-btn :loading="loading || updateChecking" prepend-icon="mdi-refresh" variant="tonal" @click="load">
+        {{ updateCheckFailed ? '重试检查更新' : '检查更新' }}
       </v-btn>
-      <v-btn v-if="info?.downloadUrl" :href="info.downloadUrl" prepend-icon="mdi-open-in-new" target="_blank"
+      <v-btn v-if="updateInfo?.update" :loading="busy === 'update'" color="primary" prepend-icon="mdi-download"
+             variant="flat" @click="doUpdate">
+        更新到 {{ updateInfo.latest }}
+      </v-btn>
+      <v-btn v-if="updateInfo?.downloadUrl" :href="updateInfo.downloadUrl" prepend-icon="mdi-open-in-new" target="_blank"
              variant="text">
         手动下载
       </v-btn>
@@ -330,10 +384,10 @@ async function doStop(status: number) {
 
     <!-- 标题必须带上「谁的」：这一页有两段更新说明，都叫「更新内容」的话，
          看到的人只会以为界面在拿 ani-rss 的更新冒充自己的 -->
-    <v-card v-if="info?.markdownBody" class="mb-4" variant="flat">
+    <v-card v-if="updateInfo?.markdownBody" class="mb-4" variant="flat">
       <v-card-title class="d-flex align-center ga-2 text-subtitle-2">
         <span>ani-rss 更新内容</span>
-        <v-chip v-if="info.latest" size="x-small" variant="tonal">{{ info.latest }}</v-chip>
+        <v-chip v-if="updateInfo.latest" size="x-small" variant="tonal">{{ updateInfo.latest }}</v-chip>
       </v-card-title>
       <v-divider/>
       <v-card-text>

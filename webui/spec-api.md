@@ -11,11 +11,18 @@
 
 | 方法 | 路径 | 鉴权 | 返回 | 入参 | 说明 |
 |---|---|---|---|---|---|
-| POST | `/api/about` | ✓ | `Result<About>` | `无` | 查看关于信息 |
+| POST | `/api/about` | ✓ | `Result<About>` | `无` | 查看关于信息（4.0.7 起返回本地 `version` 与 `gitInfo`） |
 | POST | `/api/jvm` | ✓ | `Result<JvmInfo>` | `无` | 查看 JDK 与 JVM 运行信息 |
-| POST | `/api/stop` | ✓ | `Result<Void>` | `@RequestParam("status"` | 停止服务 |
+| POST | `/api/service/restart` | ✓ | `Result<Void>` | `无` | 重启服务（4.0.7 起取代 `/api/stop?status=0`） |
+| POST | `/api/service/stop` | ✓ | `Result<Void>` | `无` | 停止服务（4.0.7 起取代 `/api/stop?status=1`） |
 | POST | `/api/testIpWhitelist` | — | `Result<Void>` | `无` | IP白名单测试 |
-| POST | `/api/update` | ✓ | `Result<Void>` | `无` | 更新 |
+
+## UpdateController
+
+| 方法 | 路径 | 鉴权 | 返回 | 入参 | 说明 |
+|---|---|---|---|---|---|
+| POST | `/api/checkUpdate` | ✓ | `Result<UpdateInfo>` | `无` | 检查程序更新（4.0.7 起独立端点） |
+| POST | `/api/update` | ✓ | `Result<Void>` | `无` | 执行程序更新（失败时可能仍返回 `code: 200`，以 `message` 前缀「更新失败」区分） |
 
 ## AfdianController
 

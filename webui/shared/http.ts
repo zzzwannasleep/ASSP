@@ -174,7 +174,7 @@ function authHeaders(): Record<string, string> {
     return token ? {Authorization: token} : {}
 }
 
-async function request<T>(path: string, method: string, body?: unknown, quiet: Quiet = false): Promise<T> {
+async function requestResult<T>(path: string, method: string, body?: unknown, quiet: Quiet = false): Promise<Result<T>> {
     const headers = authHeaders()
     /* FormData 的 Content-Type 必须让浏览器自己写：multipart 要带一段 boundary，
        手写成 multipart/form-data 就没有 boundary，后端一个字段都解不出来。
@@ -187,11 +187,15 @@ async function request<T>(path: string, method: string, body?: unknown, quiet: Q
         headers,
         body: body === undefined ? null : isForm ? body : JSON.stringify(body),
     })
-    return unwrap<T>(res, quiet)
+    return unwrapResult<T>(res, quiet)
 }
 
-/** 按 Result 信封解一个响应：成功回 data，失败弹提示（除非 quiet）并抛 ApiError */
-async function unwrap<T>(res: Response, quiet: Quiet): Promise<T> {
+async function request<T>(path: string, method: string, body?: unknown, quiet: Quiet = false): Promise<T> {
+    return (await requestResult<T>(path, method, body, quiet)).data
+}
+
+/** 按 Result 信封解一个响应：成功回完整 Result（含 message），失败弹提示（除非 quiet）并抛 ApiError */
+async function unwrapResult<T>(res: Response, quiet: Quiet): Promise<Result<T>> {
     // 后端正常情况下 HTTP 恒 200、错误码在包里；但静态资源 404 之类会走到这
     let json: Result<T>
     try {
@@ -206,7 +210,7 @@ async function unwrap<T>(res: Response, quiet: Quiet): Promise<T> {
         console.warn('[ani-rss] 与服务端时差超过 30 分钟，涉及时间的显示可能不准')
     }
 
-    if (json.code >= 200 && json.code < 300) return json.data
+    if (json.code >= 200 && json.code < 300) return json
 
     /* 没有 code 也可能是成功的。
        已发布的 ani-rss 里，/api/upload 走的是 `new Result<>().setMessage("上传完成")`,
@@ -214,7 +218,7 @@ async function unwrap<T>(res: Response, quiet: Quiet): Promise<T> {
        封面上传每次都弹一句「上传完成」当报错，返回的路径还被丢了。
        上游 3.2.18 之后的重构给空构造器补上了 200，但已经装在用户机器上的都还是老的。
        只认自家的信封：t 是后端给每个 Result 盖的时间戳，反代或别人家的 JSON 没有这一项。 */
-    if (json.code == null && typeof json.t === 'number' && res.ok) return json.data
+    if (json.code == null && typeof json.t === 'number' && res.ok) return json
 
     /* 后端的错误包一定有 code 和 message，但**不是所有 JSON 都出自后端**。
        ani-rss 自己的 CustomExceptionHandler 把「没有这个端点」也包成了 {code: 404}
@@ -233,6 +237,11 @@ async function unwrap<T>(res: Response, quiet: Quiet): Promise<T> {
     }
     if (!silenced(quiet, code)) onError?.(message)
     throw new ApiError(code, message)
+}
+
+/** 按 Result 信封解一个响应：成功回 data，失败弹提示（除非 quiet）并抛 ApiError */
+async function unwrap<T>(res: Response, quiet: Quiet): Promise<T> {
+    return (await unwrapResult<T>(res, quiet)).data
 }
 
 /**
@@ -309,9 +318,14 @@ export const http = {
     del: <T>(path: string, body?: unknown) => request<T>(path, 'DELETE', body),
     /** 静默 POST：出错不弹提示，调用方自己兜（见 request 的 quiet） */
     postQuiet: <T>(path: string, body?: unknown) => request<T>(path, 'POST', body, true),
+    /** POST 并保留完整 Result（用于读取服务端 message，如 /api/update） */
+    postResult: <T>(path: string, body?: unknown) => requestResult<T>(path, 'POST', body),
     /** 改过名的 POST 端点，paths 新名字在前（见 firstFound） */
     postRenamed: <T>(paths: string[], body?: unknown) =>
         firstFound(paths, (p, quiet) => request<T>(p, 'POST', body, quiet)),
+    /** 改过名的 POST 端点并保留完整 Result */
+    postRenamedResult: <T>(paths: string[], body?: unknown) =>
+        firstFound(paths, (p, quiet) => requestResult<T>(p, 'POST', body, quiet)),
     /** 改过名的文件端点，同上 */
     fileRenamed: (paths: string[]) => firstFound(paths, fetchFile),
 }

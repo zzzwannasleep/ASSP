@@ -2,10 +2,11 @@
 import {computed, onMounted, ref} from 'vue'
 import type {PluginInfo} from '@shared/types'
 import * as api from '@shared/api'
-import {ApiError, setToken} from '@shared/http'
+import {ApiError} from '@shared/http'
 import {useUiStore} from '@/stores/ui'
 import {pickedFile} from '@/composables/pickedFile'
 import {dropServiceWorker} from '@/composables/dropServiceWorker'
+import {runAndWaitForRestart} from '@/composables/serviceRestart'
 
 const ui = useUiStore()
 
@@ -215,13 +216,13 @@ async function doRestart() {
   restarting.value = true
   try {
     await dropServiceWorker()
-    await api.stop(0)
-    confirmRestart.value = false
-    ui.success('正在重启服务，稍后自动刷新页面...')
-    setTimeout(() => {
-      setToken('')
-      location.reload()
-    }, 5000)
+    await runAndWaitForRestart(() => api.restart(), {
+      onStarted: msg => {
+        confirmRestart.value = false
+        ui.success(msg || '正在重启服务，等待恢复后自动刷新…')
+      },
+      onTimeout: () => ui.error('等待服务重启超时，请手动刷新页面检查服务状态'),
+    })
   } finally {
     restarting.value = false
   }

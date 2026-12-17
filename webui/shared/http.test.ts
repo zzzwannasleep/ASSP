@@ -241,9 +241,40 @@ at('http://ani.local:7789/')
     assert.equal(posterUrl(oneSide), oneSide)
 }
 
+/* ── postResult / postRenamedResult：保留完整 Result 信封的 message（4.0.7 更新与服务控制） ── */
+{
+    const errors: string[] = []
+    setErrorHandler(m => void errors.push(m))
+    const env = (code: number, message = '', data: unknown = null) =>
+        new Response(JSON.stringify({code, message, data, t: Date.now()}),
+            {headers: {'Content-Type': 'application/json'}})
+
+    // /api/update 即使 code=200，也可能通过 message 前缀「更新失败」表示拒绝等待
+    globalThis.fetch = (async () => env(200, '更新失败，已有更新任务正在进行')) as unknown as typeof fetch
+    const upd = await http.postResult<void>('api/update')
+    assert.equal(upd.code, 200)
+    assert.equal(upd.message, '更新失败，已有更新任务正在进行')
+    assert.deepEqual(errors, [])
+
+    // /api/service/restart 在旧后端 404 时回退到 /api/stop?status=0，同时保留服务端 message
+    const hits: string[] = []
+    globalThis.fetch = (async (u: string) => {
+        const parsed = new URL(u)
+        hits.push(parsed.pathname + parsed.search)
+        return parsed.pathname.endsWith('/service/restart')
+            ? env(404, '404 Not Found !')
+            : env(200, '正在重启')
+    }) as unknown as typeof fetch
+    const r = await http.postRenamedResult<void>(['api/service/restart', 'api/stop?status=0'])
+    assert.deepEqual(hits, ['/api/service/restart', '/api/stop?status=0'])
+    assert.equal(r.message, '正在重启')
+    assert.deepEqual(errors, [])
+}
+
 console.log('✓ toApiUrl 全部断言通过')
 console.log('✓ postQuiet 静默行为断言通过')
 console.log('✓ FormData 请求体断言通过')
 console.log('✓ 缺 code 的成功包断言通过')
 console.log('✓ 改名端点回退断言通过')
+console.log('✓ postResult / postRenamedResult 断言通过')
 console.log('\u2713 posterUrl 断言通过')
