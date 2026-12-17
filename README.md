@@ -1,24 +1,19 @@
 # ASSP — ANI-RSS 4.0 WebUI 插件集
 
-面向 [ani-rss](https://github.com/wushuo894/ani-rss) `4.0.0+` 插件体系的 **11 款独立替代 WebUI 插件（`.jar`）**，每款均完整适配 `ani-rss 4.0` 插件市场并内置 [webplayer](https://github.com/zzzwannasleep/webplayer) 在线播放器（支持 ASS 特效字幕与 HDR）。
+面向 [ani-rss](https://github.com/wushuo894/ani-rss) `4.0.0+` 插件体系的 **独立替代 WebUI 插件（`.jar`）**，每款均完整适配 `ani-rss 4.0` 插件市场并内置 [webplayer](https://github.com/zzzwannasleep/webplayer) 在线播放器（支持 ASS 特效字幕与 HDR）。
 
 > 源自 [ani-rss-themes](https://github.com/zzzwannasleep/ani-rss-themes) 的替代 WebUI 工程，现拆分至本仓库独立维护与发布标准 `.jar` 插件。
 
-## 插件清单（11 款）
+## 插件清单（6 款）
 
 | 插件 ID | 展示名称 | Release 产物文件名 | 风格简介 |
 | :--- | :--- | :--- | :--- |
-| `ani-rss-plugin-webui-acg` | 二次元 WebUI | `ani-rss-plugin-webui-acg.jar` | 壁纸打底的海报墙，外壳半透明，窄屏走底部导航 |
-| `ani-rss-plugin-webui-liquid-glass` | 液态玻璃 WebUI | `ani-rss-plugin-webui-liquid-glass.jar` | 悬浮玻璃胶囊导航 + 横躺大圆角卡 |
-| `ani-rss-plugin-webui-vue` | Vue 文档 WebUI | `ani-rss-plugin-webui-vue.jar` | 左侧分组导航 + 居中正文，靠细线分栏 |
-| `ani-rss-plugin-webui-github` | GitHub WebUI | `ani-rss-plugin-webui-github.jar` | Primer 风格：深色顶栏 + tab + 带边框清单 |
+| `ani-rss-plugin-webui-acg` | 二次元 WebUI | `ani-rss-plugin-webui-acg.jar` | 悬浮玻璃岛 + 壁纸海报墙，窄屏走底部导航 |
 | `ani-rss-plugin-webui-material` | Material Design 3 WebUI | `ani-rss-plugin-webui-material.jar` | M3 导航栏杆 / 底部导航 + 扩展 FAB |
-| `ani-rss-plugin-webui-win98` | Windows 98 WebUI | `ani-rss-plugin-webui-win98.jar` | 经典窗口、菜单栏、详细信息列表与底部任务栏 |
-| `ani-rss-plugin-webui-argon` | Argon WebUI | `ani-rss-plugin-webui-argon.jar` | 毛玻璃顶栏 + 居中正文 + 悬停抬升大圆角卡 |
-| `ani-rss-plugin-webui-macintosh` | 经典 Macintosh WebUI | `ani-rss-plugin-webui-macintosh.jar` | 黑白网点桌面 + 苹果菜单栏 + Finder 图标视图 |
-| `ani-rss-plugin-webui-synology` | 群晖 DSM WebUI | `ani-rss-plugin-webui-synology.jar` | DSM 7 顶部深色任务栏 + 主菜单 + 套件中心卡片 |
-| `ani-rss-plugin-webui-ab` | AutoBangumi WebUI | `ani-rss-plugin-webui-ab.jar` | 浮起三块圆角板 + 一周七列放送日历 |
-| `ani-rss-plugin-webui-mp` | MoviePilot WebUI | `ani-rss-plugin-webui-mp.jar` | 260px 侧栏 + 紫渐变半药丸选中态 |
+| `ani-rss-plugin-webui-linear` | Linear WebUI | `ani-rss-plugin-webui-linear.jar` | 极深黑画布 + 1px 细线炭灰面板 + 精密列表（源自 `awesome-design-md/linear.app`） |
+| `ani-rss-plugin-webui-claude` | Claude WebUI | `ani-rss-plugin-webui-claude.jar` | 奶油纸感浅底 + 暖陶红点缀 + 衬线编辑排版（源自 `awesome-design-md/claude`） |
+| `ani-rss-plugin-webui-apple` | Apple WebUI | `ani-rss-plugin-webui-apple.jar` | 画廊极简主义 + 毛玻璃顶栏 + 单一交互蓝（源自 `awesome-design-md/apple`） |
+| `ani-rss-plugin-webui-nintendo` | Nintendo 2001 WebUI | `ani-rss-plugin-webui-nintendo.jar` | Y2K 主机金属面板 + 碳黑网点顶栏 + 任天堂红（源自 `awesome-design-md/nintendo-2001`） |
 
 ## 4.0 适配亮点
 

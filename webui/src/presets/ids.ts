@@ -9,8 +9,7 @@
  * 免得已经装过的人下次照着序号选，选到的却是另一款。
  */
 export const PRESET_IDS = [
-    'acg', 'liquid-glass', 'vue', 'github', 'material', 'win98',
-    'argon', 'macintosh', 'synology', 'ab', 'mp',
+    'acg', 'material', 'linear', 'claude', 'apple', 'nintendo',
 ] as const
 
 export type PresetId = typeof PRESET_IDS[number]

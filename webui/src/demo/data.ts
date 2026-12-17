@@ -428,7 +428,7 @@ export const EMBY_VIEWS = [
 /** 演示模式下的插件市场数据（与 ani-rss 4.0 插件源结构一致） */
 export function demoPluginSource(presetId: string, version: string) {
     const currentId = `ani-rss-plugin-webui-${presetId}`
-    const altPreset = presetId === 'vue' ? 'acg' : 'vue'
+    const altPreset = presetId === 'material' ? 'acg' : 'material'
     const altId = `ani-rss-plugin-webui-${altPreset}`
     return {
         tags: ['下载器', '官方', 'WebUI'],

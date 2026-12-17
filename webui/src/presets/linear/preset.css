@@ -1,0 +1,34 @@
+/*
+ * Linear 风格动作与材质语言：
+ * 快速、克制、零装饰渐变，用 1px 细线边框与微弱明度阶梯建立层级。
+ */
+:root {
+    --m-dur: 150ms;
+    --m-dur-slow: 220ms;
+    --m-ease: cubic-bezier(.25, .1, .25, 1);
+    --m-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --m-rise: 4px;
+    --m-scale: 1;
+    --m-stagger: 12ms;
+    --m-lift: 0px;
+    --m-lift-shadow: none;
+    --m-press: 0.99;
+}
+
+.ani-lift {
+    transition: border-color var(--m-dur) var(--m-ease), background-color var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover {
+        border-color: rgba(94, 106, 210, .48) !important;
+    }
+}
+
+.v-field--variant-outlined .v-field__outline {
+    --v-field-border-opacity: 0.16;
+}
+
+.v-field--variant-outlined.v-field--focused .v-field__outline {
+    --v-field-border-opacity: 1;
+}

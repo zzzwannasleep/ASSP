@@ -132,5 +132,5 @@ export default createVuetify({
      *
      * 放在 ...defaults 前面：哪一款真想要圆角标签，自己写 VTab 就能盖掉这条。
      */
-    defaults: {VTab: {rounded: 0}, ...defaults},
+    defaults: Object.assign({VTab: {rounded: 0}}, defaults),
 })

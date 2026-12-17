@@ -26,7 +26,7 @@
         "./shared/*"
       ],
       "@preset/*": [
-        "./src/presets/vue/*"
+        "./src/presets/acg/*"
       ]
     }
   },

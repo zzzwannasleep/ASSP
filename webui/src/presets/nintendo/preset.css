@@ -1,0 +1,31 @@
+/*
+ * Nintendo 2001 主机硬件动作语言：
+ * 干脆利落的机械按键反馈、斜切金属边框与 Y2K 网点碳黑顶栏。
+ */
+:root {
+    --m-dur: 120ms;
+    --m-dur-slow: 180ms;
+    --m-ease: cubic-bezier(.2, 0, .2, 1);
+    --m-ease-out: cubic-bezier(.2, 0, .2, 1);
+    --m-rise: 4px;
+    --m-scale: 1;
+    --m-stagger: 12ms;
+    --m-lift: -2px;
+    --m-lift-shadow: 3px 3px 0 rgba(33, 36, 46, .45);
+    --m-press: 0.97;
+}
+
+.ani-lift {
+    transition: transform var(--m-dur) var(--m-ease), box-shadow var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover {
+        transform: translate(-1px, -1px);
+        box-shadow: 3px 3px 0 rgba(33, 36, 46, .45) !important;
+    }
+}
+
+.ani-lift:active {
+    transform: translate(1px, 1px);
+}

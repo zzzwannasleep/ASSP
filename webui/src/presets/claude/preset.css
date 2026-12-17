@@ -1,0 +1,28 @@
+/*
+ * Claude 暖调编辑风格动作与纸感语言：
+ * 温润过渡、柔和微影、衬线标题配人文无衬线正文。
+ */
+:root {
+    --m-dur: 240ms;
+    --m-dur-slow: 360ms;
+    --m-ease: cubic-bezier(.22, .61, .36, 1);
+    --m-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --m-rise: 8px;
+    --m-scale: 1;
+    --m-stagger: 20ms;
+    --m-lift: -2px;
+    --m-lift-shadow: 0 6px 18px rgba(20, 20, 19, .08);
+    --m-press: 0.99;
+}
+
+.ani-lift {
+    transition: transform var(--m-dur) var(--m-ease), box-shadow var(--m-dur) var(--m-ease), border-color var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover {
+        transform: translateY(var(--m-lift));
+        box-shadow: var(--m-lift-shadow);
+        border-color: rgba(204, 120, 92, .45) !important;
+    }
+}

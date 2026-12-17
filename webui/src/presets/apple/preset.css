@@ -1,0 +1,27 @@
+/*
+ * Apple 画廊极简风格动作语言：
+ * 平滑弹性曲线、去装饰化、聚焦内容本身。
+ */
+:root {
+    --m-dur: 280ms;
+    --m-dur-slow: 420ms;
+    --m-ease: cubic-bezier(.28, .11, .32, 1);
+    --m-ease-out: cubic-bezier(.16, 1, .3, 1);
+    --m-rise: 12px;
+    --m-scale: 0.99;
+    --m-stagger: 22ms;
+    --m-lift: -3px;
+    --m-lift-shadow: 0 12px 32px rgba(0, 0, 0, .1);
+    --m-press: 0.985;
+}
+
+.ani-lift {
+    transition: transform var(--m-dur) var(--m-ease), box-shadow var(--m-dur) var(--m-ease);
+}
+
+@media (hover: hover) {
+    .ani-lift:hover {
+        transform: translateY(var(--m-lift));
+        box-shadow: var(--m-lift-shadow);
+    }
+}

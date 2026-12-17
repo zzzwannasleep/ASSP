@@ -15,7 +15,7 @@ import {PRESET_IDS} from './src/presets/ids'
  * 由 src/presets/<id>/ 提供，通过 @preset 别名接进来。共用的状态层、接口层、
  * 弹窗、设置页只有一份 —— 复制十一遍源码那种「十一款」，改一个 bug 要改十一次。
  */
-const preset = process.env.VITE_PRESET || 'vue'
+const preset = process.env.VITE_PRESET || 'acg'
 if (!PRESET_IDS.includes(preset)) {
     throw new Error(`未知预设 ${preset}，可选：${PRESET_IDS.join(' / ')}`)
 }

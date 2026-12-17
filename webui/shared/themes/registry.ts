@@ -979,6 +979,162 @@ body::before {
 ::selection { background: rgba(141,81,249,.28); }
 `,
     },
+    {
+        id: 'linear',
+        name: 'Linear 暗黑精密',
+        desc: '极深黑画布 #010102 + 炭灰面板 + 1px 细线边框 + 克制薰衣草紫点缀（源自 Linear DESIGN.md）',
+        base: 'dark',
+        light: {
+            background: '#ffffff', surface: '#f6f7f7', 'surface-variant': '#eceeef',
+            primary: '#5e6ad2', secondary: '#62666d', success: '#27a644', warning: '#d97706', error: '#dc2626', info: '#5e6ad2',
+        },
+        dark: {
+            background: '#010102', surface: '#0f1011', 'surface-variant': '#18191a',
+            primary: '#5e6ad2', secondary: '#8a8f98', success: '#27a644', warning: '#f2994a', error: '#eb5757', info: '#7a7fad',
+            'on-primary': '#ffffff', 'on-success': '#ffffff', 'on-warning': '#141516', 'on-error': '#ffffff',
+        },
+        vars: {
+            font: `Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", ${CN}, sans-serif`,
+            fontMono: MONO,
+            radius: '8px', radiusPill: '6px', radiusInput: '6px',
+            shadow: 'none',
+        },
+        css: `
+html[data-ani-mode="dark"] .v-card,
+html[data-ani-mode="dark"] .v-navigation-drawer,
+html[data-ani-mode="dark"] .v-app-bar {
+    border-color: #23252a !important;
+}
+.v-card {
+    border: 1px solid rgba(var(--v-theme-on-surface), .1);
+}
+.v-btn {
+    text-transform: none;
+    letter-spacing: -0.01em;
+    font-weight: 500;
+}
+.v-list-item--active {
+    background: rgba(94, 106, 210, .14);
+    color: rgb(var(--v-theme-primary));
+}
+.v-list-item--active .v-list-item__overlay { opacity: 0; }
+::selection { background: rgba(94, 106, 210, .32); }
+`,
+    },
+    {
+        id: 'claude',
+        name: 'Claude 暖调编辑',
+        desc: '奶油纸感浅底 #faf9f5 + 暖陶红 #cc785c + 衬线标题与人文正文（源自 Claude DESIGN.md）',
+        base: 'light',
+        light: {
+            background: '#faf9f5', surface: '#f5f0e8', 'surface-variant': '#efe9de',
+            primary: '#cc785c', secondary: '#6c6a64', success: '#3d7a5a', warning: '#b8762c', error: '#c44536', info: '#5b6f82',
+            'on-primary': '#ffffff',
+        },
+        dark: {
+            background: '#181715', surface: '#252320', 'surface-variant': '#2f2c28',
+            primary: '#d98a6c', secondary: '#a09d96', success: '#6ab08a', warning: '#e0a558', error: '#e07265', info: '#8ba4bd',
+            'on-primary': '#181715', 'on-success': '#141c17', 'on-warning': '#1f180e',
+        },
+        vars: {
+            font: `"Anthropic Sans", Inter, -apple-system, BlinkMacSystemFont, ${CN}, sans-serif`,
+            fontMono: MONO,
+            radius: '12px', radiusPill: '9999px', radiusInput: '10px',
+            shadow: '0 1px 3px rgba(20, 20, 19, .06)',
+        },
+        css: `
+.v-card {
+    border: 1px solid rgba(var(--v-theme-on-surface), .09);
+}
+html[data-ani-mode="light"] .v-card {
+    border-color: #e6dfd8;
+}
+h1, h2, .v-card-title {
+    font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", serif;
+    letter-spacing: -0.015em;
+}
+.v-btn {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 500;
+}
+::selection { background: rgba(204, 120, 92, .26); }
+`,
+    },
+    {
+        id: 'apple',
+        name: 'Apple 画廊极简',
+        desc: '纯白/羊皮灰与纯黑瓷砖交替 + 负字距大标题 + 单一交互蓝 #0066cc（源自 Apple DESIGN.md）',
+        base: 'light',
+        light: {
+            background: '#f5f5f7', surface: '#ffffff', 'surface-variant': '#fafafc',
+            primary: '#0066cc', secondary: '#6e6e73', success: '#248a3d', warning: '#c93400', error: '#d70015', info: '#0066cc',
+            'on-primary': '#ffffff',
+        },
+        dark: {
+            background: '#000000', surface: '#1d1d1f', 'surface-variant': '#272729',
+            primary: '#2997ff', secondary: '#a1a1a6', success: '#30d158', warning: '#ff9f0a', error: '#ff453a', info: '#2997ff',
+            'on-primary': '#ffffff', 'on-success': '#08200e', 'on-warning': '#241400',
+        },
+        vars: {
+            font: `-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", ${CN}, sans-serif`,
+            fontMono: MONO,
+            radius: '18px', radiusPill: '9999px', radiusInput: '12px',
+            shadow: '0 4px 20px rgba(0, 0, 0, .06)',
+        },
+        css: `
+.v-card {
+    border: 1px solid rgba(var(--v-theme-on-surface), .06);
+}
+h1, h2 {
+    letter-spacing: -0.025em;
+}
+.v-btn {
+    text-transform: none;
+    letter-spacing: -0.01em;
+    font-weight: 500;
+}
+::selection { background: rgba(0, 102, 204, .22); }
+`,
+    },
+    {
+        id: 'nintendo',
+        name: 'Nintendo 2001 主机复古',
+        desc: '金属长春花蓝 #7a8aba + 斜切硬件面板 + 碳黑网点导航条 + 任天堂红（源自 Nintendo 2001 DESIGN.md）',
+        base: 'light',
+        light: {
+            background: '#7a8aba', surface: '#ffffff', 'surface-variant': '#dedede',
+            primary: '#e60012', secondary: '#3d4f97', success: '#206479', warning: '#f68d1f', error: '#e60012', info: '#3d4f97',
+            'on-primary': '#ffffff',
+        },
+        dark: {
+            background: '#171a24', surface: '#21242e', 'surface-variant': '#2c3246',
+            primary: '#ff3342', secondary: '#8ba1d4', success: '#3db8cc', warning: '#f68d1f', error: '#ff4d5a', info: '#9fbee7',
+            'on-primary': '#ffffff', 'on-warning': '#21242e',
+        },
+        vars: {
+            font: `Verdana, "Trebuchet MS", Tahoma, ${CN}, sans-serif`,
+            fontMono: MONO,
+            radius: '4px', radiusPill: '4px', radiusInput: '3px',
+            shadow: 'none',
+        },
+        css: `
+html[data-ani-mode="light"] .v-card {
+    border: 2px solid #3d4f97;
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .75), inset -1px -1px 0 rgba(61, 79, 151, .35), 2px 2px 0 rgba(33, 36, 46, .28) !important;
+}
+html[data-ani-mode="dark"] .v-card {
+    border: 2px solid #5a5f8c;
+    box-shadow: inset 1px 1px 0 rgba(159, 190, 231, .2), 2px 2px 0 rgba(0, 0, 0, .45) !important;
+}
+.v-btn {
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    font-weight: 700;
+}
+::selection { background: rgba(230, 0, 18, .28); }
+`,
+    },
 ]
 
 export const THEME_MAP = new Map(THEMES.map(t => [t.id, t]))
